@@ -5,12 +5,14 @@
 //   - modo "chat" (padrao, quando o campo "modo" nao vem no corpo): o
 //     assistente de perguntas e respostas sobre a viagem ativa, que ja
 //     existia desde a v5.
-//   - modo "roteiro" (v9): o usuario preenche uma pequena entrevista
-//     (destino, datas, orcamento, meio de transporte, preferencias) na
-//     tela do Agente de vIAgens, e esta funcao devolve um roteiro com
-//     estimativa de custos e sugestoes de passagem/hospedagem/
-//     restaurante (e dicas de estrada, se for de carro) — tudo em
-//     texto, estimado pela IA, sem consultar nenhum preco real.
+//   - modo "roteiro" (v9; v15 adiciona documentacao/vacinas): o
+//     usuario preenche uma pequena entrevista (destino, datas,
+//     orcamento, meio de transporte, preferencias) na tela do Agente
+//     de vIAgens, e esta funcao devolve um roteiro com estimativa de
+//     custos, sugestoes de passagem/hospedagem/restaurante, dicas de
+//     estrada (se for de carro) e uma orientacao geral sobre
+//     documentacao e vacinas para o destino — tudo em texto, estimado
+//     pela IA, sem consultar nenhuma fonte oficial em tempo real.
 //
 // Esta função existe por um motivo de segurança: a chave da API de IA é
 // um segredo de verdade (diferente da anonKey do Supabase, que é
@@ -75,6 +77,16 @@ function montarSystemPromptRoteiro(entrevista: Record<string, unknown>): string 
       "aproximado, pedágios estimados, pontos de parada recomendados e documentação básica do veículo " +
       "a verificar antes de viajar.\n";
   }
+
+  base +=
+    "DOCUMENTAÇÃO E VACINAS: com base no destino informado, liste de forma GERAL os tipos de " +
+    "documento que costumam ser pedidos para esse tipo de viagem (ex.: documento de identidade, " +
+    "CNH, passaporte, visto) e se há alguma vacina comumente recomendada ou exigida para a região " +
+    "(ex.: febre amarela). Se o destino for dentro do Brasil e não houver exigência conhecida, diga " +
+    "isso claramente em vez de inventar uma exigência. Encerre esta seção deixando claro que esta é " +
+    "uma orientação GERAL e ESTIMADA gerada por IA, sem consulta a fontes oficiais em tempo real, e " +
+    "que o usuário deve confirmar a exigência atualizada diretamente no site oficial do governo, do " +
+    "consulado/embaixada do destino ou de um posto de vacinação antes de viajar.\n";
 
   base +=
     "\nDeixe claro, em pelo menos uma frase, que os valores são ESTIMATIVAS geradas por IA, sem " +
@@ -189,7 +201,7 @@ Deno.serve(async (req: Request) => {
         // O roteiro tem várias seções (custos, passagem, hospedagem,
         // restaurante, às vezes carro) e precisa de mais espaço que uma
         // resposta de chat comum.
-        generationConfig: { maxOutputTokens: modo === "roteiro" ? 2048 : 1024 },
+        generationConfig: { maxOutputTokens: modo === "roteiro" ? 2560 : 1024 },
       }),
     });
 

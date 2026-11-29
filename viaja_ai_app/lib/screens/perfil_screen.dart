@@ -122,6 +122,91 @@ class _PerfilScreenState extends State<PerfilScreen> {
     }
   }
 
+  Future<void> _excluirConta() async {
+    final primeiraConfirmacao = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Excluir conta'),
+        content: const Text(
+            'Esta ação é irreversível. Todas as suas viagens, despesas, '
+            'comprovantes e conversas com o Agente de vIAgens serão '
+            'apagados permanentemente. Deseja continuar?'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Continuar',
+                style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+    if (primeiraConfirmacao != true || !mounted) return;
+
+    final senhaCtrl = TextEditingController();
+    final confirmado = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Confirme sua senha'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+                'Por segurança, digite sua senha atual para excluir a conta '
+                'definitivamente.'),
+            const SizedBox(height: 12),
+            TextField(
+              controller: senhaCtrl,
+              obscureText: true,
+              decoration: InputDecoration(
+                labelText: 'Senha atual',
+                border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Excluir conta',
+                style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+    if (confirmado != true || !mounted) return;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
+
+    final resultado = await _service.excluirConta(senhaCtrl.text);
+
+    if (!mounted) return;
+    Navigator.pop(context); // fecha o indicador de carregamento
+
+    if (resultado['code'] == 200) {
+      Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (_) => const LoginScreen()),
+          (route) => false);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(resultado['mensagem'] ?? 'Erro ao excluir a conta'),
+          backgroundColor: Colors.red));
+    }
+  }
+
   Future<void> _editarPerfil() async {
     final nomeCtrl = TextEditingController(text: _nome);
     final emailCtrl = TextEditingController(text: _email);
@@ -403,6 +488,18 @@ class _PerfilScreenState extends State<PerfilScreen> {
                 ),
                 child: const Text('Sair da conta',
                     style: TextStyle(fontSize: 16)),
+              ),
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: TextButton(
+                onPressed: _excluirConta,
+                style: TextButton.styleFrom(foregroundColor: Colors.red),
+                child: const Text('Excluir conta',
+                    style: TextStyle(
+                        fontSize: 14, decoration: TextDecoration.underline)),
               ),
             ),
           ],

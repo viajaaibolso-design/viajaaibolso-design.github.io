@@ -317,6 +317,7 @@ make_table(
         ["atualizarPerfil(...)", "tabela profiles + auth.updateUser", "Atualiza nome, e-mail, moeda e/ou foto"],
         ["alterarSenha(...)", "auth.signInWithPassword + auth.updateUser", "Reautentica e troca a senha"],
         ["uploadFotoPerfil(...)", "Storage (bucket fotos)", "Envia a foto de perfil e devolve a URL pública"],
+        ["excluirConta(senhaAtual) (v15)", "auth.signInWithPassword + Edge Function excluir-conta", "Reautentica e então apaga arquivos do usuário no Storage e a conta em auth.users (cascade apaga o resto)"],
     ],
     [5 * cm, 4.7 * cm, 5.8 * cm],
 )
@@ -382,6 +383,7 @@ make_table(
         ["ChatService.enviarMensagem(...)", "tabela mensagens + Edge Function chat-ia (modo chat)", "Salva a pergunta, aciona a Edge Function com o histórico e o contexto da viagem ativa, e salva a resposta. Timeout de 45s (v14)."],
         ["ChatService.planejarViagem(...) (v9)", "tabela mensagens + Edge Function chat-ia (modo roteiro)", "Salva o resumo da entrevista de planejamento como pergunta, aciona a Edge Function pedindo um roteiro, e salva a resposta. Timeout de 60s (v14)."],
         ["Edge Function chat-ia (Deno)", "API do Gemini (Google AI Studio)", "Único ponto do sistema que guarda a chave da API; monta o prompt (modo chat ou roteiro) e devolve a resposta gerada"],
+        ["AuthService.excluirConta(...) (v15)", "Edge Function excluir-conta (Deno)", "Apaga os arquivos do usuário no Storage e o usuário em auth.users com a service role key (cascade apaga profiles/viagens/despesas/conversas/mensagens)"],
     ],
     [5.8 * cm, 4.7 * cm, 5 * cm],
 )
@@ -397,12 +399,15 @@ body(
     "orçamento, meio de transporte e preferências) na tela do Agente de vIAgens, a mesma Edge Function "
     "chat-ia é chamada com <font face='Courier'>modo:'roteiro'</font> e esses dados, mas com um prompt "
     "diferente: pede ao Gemini um roteiro dia a dia, estimativa de custos por categoria, sugestões de "
-    "passagem/hospedagem/restaurante (faixas de preço aproximadas, nunca marcas ou preços reais) e, se "
+    "passagem/hospedagem/restaurante (faixas de preço aproximadas, nunca marcas ou preços reais), se "
     "o meio de transporte for carro, dicas de estrada (trecho, pedágio estimado, pontos de parada, "
-    "documentação do veículo). O prompt instrui o modelo a deixar claro que tudo é estimativa — não há "
-    "consulta a nenhuma API de passagem/hospedagem real, por decisão do usuário (ver seção 6). A "
-    "resposta entra no histórico da conversa como uma mensagem do assistente, igual a qualquer resposta "
-    "do modo chat."
+    "documentação do veículo) e, desde a v15, uma orientação geral sobre que tipos de documento "
+    "(identidade, CNH, passaporte, visto) e vacina costumam ser pedidos para o destino informado. O "
+    "prompt instrui o modelo a deixar claro que tudo é estimativa — não há consulta a nenhuma API de "
+    "passagem/hospedagem real nem a fonte oficial de visto/vacina em tempo real, por decisão do "
+    "usuário (ver seção 6) — e a recomendar a confirmação no site oficial do governo, consulado/"
+    "embaixada ou posto de vacinação antes de viajar. A resposta entra no histórico da conversa como "
+    "uma mensagem do assistente, igual a qualquer resposta do modo chat."
 )
 
 story.append(PageBreak())
@@ -449,7 +454,9 @@ screens = [
      "sobrepunha a barra do Total."),
     ("PerfilScreen", "Exibe e permite editar os dados do usuário (foto, nome, e-mail), alterar a "
      "senha, escolher a moeda padrão (RF29, v4) e encerrar a sessão (logoff). Dá acesso às novas telas "
-     "de Configurações, Sobre o app e Suporte (RF30/RF31/RF32, v4)."),
+     "de Configurações, Sobre o app e Suporte (RF30/RF31/RF32, v4). Desde a v15, também permite "
+     "excluir a conta (LGPD — direito de eliminação dos dados pessoais), com reautenticação por "
+     "senha e dupla confirmação antes da exclusão definitiva."),
     ("ConfiguracoesScreen (v4)", "Preferência de notificações e atalho para os Termos de Uso (RF30)."),
     ("SobreScreen (v4)", "Informações sobre o app (versão, descrição, contexto do TCC) e atalho para "
      "os Termos de Uso (RF31)."),
@@ -511,11 +518,14 @@ body(
     "indicação de passagens/hospedagem/restaurantes, apoio a trajetos de carro e orientação sobre "
     "documentação e vacinas). Na v9, o usuário decidiu avançar parte desse bloco sem esperar a validação "
     "completa com o orientador: entrevista prévia, roteiro com gastos estimados, sugestões de passagem/"
-    "hospedagem/restaurante e apoio a viagens de carro já estão implementados (seção 3.4), sempre como "
-    "estimativa da própria IA — a decisão entre usar só a IA ou integrar APIs reais de viagem (preços "
-    "reais de passagem/hospedagem) foi resolvida a favor de usar só a IA, por ser mais simples e "
-    "gratuito para o escopo do TCC. Documentação/vistos/vacinas ainda não foi implementada e continua "
-    "dependendo de validação com o orientador, assim como qualquer evolução para dados reais de preço."
+    "hospedagem/restaurante, apoio a viagens de carro e, desde a v15, uma orientação geral sobre "
+    "documentação e vacinas para o destino já estão implementados (seção 3.4), sempre como estimativa "
+    "da própria IA — a decisão entre usar só a IA ou integrar APIs reais de viagem/fontes oficiais "
+    "(preços reais de passagem/hospedagem, exigências oficiais de visto/vacina) foi resolvida a favor "
+    "de usar só a IA, por ser mais simples e gratuito para o escopo do TCC, com o texto da resposta "
+    "sempre deixando claro que é uma estimativa geral e recomendando a confirmação em fonte oficial. "
+    "Uma eventual evolução para dados reais de preço e exigências oficiais continua dependendo de "
+    "validação com o orientador."
 )
 bullets([
     "<b>Resolvido na v2:</b> o backend deixou de ser um servidor fixo em IP local — agora é o Supabase, "
@@ -561,10 +571,23 @@ bullets([
     "Mudança restrita à infraestrutura de deploy, sem alteração de código Dart, banco ou Edge Functions "
     "— ver seção 7, versão 11.",
     "<b>Pendente de validação com o orientador:</b> dentro do Agente de vIAgens completo (RF33–RF47), "
-    "só falta a orientação sobre documentação e vacinas — ainda depende de validação com o orientador "
-    "(e, se possível, com usuários reais) antes de ser implementada, conforme o próprio levantamento de "
-    "requisitos pede. Uma eventual evolução para preços reais de passagem/hospedagem (em vez de "
-    "estimativa da IA) também dependeria dessa validação, por envolver contratar uma API paga.",
+    "já foram implementados por decisão do usuário a entrevista prévia, o roteiro estimado, as "
+    "sugestões de passagem/hospedagem/restaurante, o apoio a viagens de carro e, desde a v15, a "
+    "orientação geral sobre documentação e vacinas (seção 3.4). Uma eventual evolução para preços "
+    "reais de passagem/hospedagem e para exigências oficiais de visto/vacina consultadas em tempo "
+    "real (em vez de estimativa da IA) ainda dependeria de validação com o orientador, por envolver "
+    "contratar APIs pagas/oficiais.",
+    "<b>Resolvido na v15:</b> duas pendências decididas pelo usuário. Primeiro, o modo roteiro do "
+    "Agente de vIAgens (seção 3.4) passou a incluir uma seção de orientação geral sobre documentação "
+    "e vacinas para o destino, sempre como estimativa da IA e recomendando confirmação em fonte "
+    "oficial — mantendo a leitura automática de notas fiscais fora de escopo (removida na v8; o app "
+    "continua apenas com o anexo manual de comprovante, RF22). Segundo, foi adicionada a exclusão de "
+    "conta pelo próprio usuário (LGPD — direito de eliminação dos dados pessoais), em Perfil → "
+    "Excluir conta: reautenticação por senha, dupla confirmação e uma nova Edge Function "
+    "excluir-conta (com a service role key do Supabase) que apaga os arquivos do usuário no Storage "
+    "e o usuário em auth.users — as tabelas profiles/viagens/despesas/conversas/mensagens já tinham "
+    "\"on delete cascade\" para auth.users (schema.sql), então o resto dos dados é removido "
+    "automaticamente pelo próprio banco — ver seção 7, versão 15.",
     "<b>Pendente do lado do usuário:</b> o assistente de IA (v5) só funciona de verdade depois que a "
     "Edge Function chat-ia for publicada no Supabase e o secret GEMINI_API_KEY estiver configurado com "
     "uma chave criada em aistudio.google.com — sem isso, a tela abre normalmente, mas a IA não "

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/usuario.dart';
@@ -130,5 +131,44 @@ class AuthService {
 
   Future<String> uploadFotoPerfil(String idUsuario, Uint8List bytes) {
     return StorageService().upload('$idUsuario/perfil.jpg', bytes);
+  }
+
+  /// Exclusão de conta (LGPD — direito de eliminação dos dados pessoais).
+  /// Reautentica com a senha atual (mesma exigência de segurança do
+  /// alterarSenha, ainda mais importante aqui por ser irreversível) e
+  /// então chama a Edge Function "excluir-conta", que apaga os arquivos
+  /// do usuário no Storage e o usuário em auth.users — o banco cuida do
+  /// resto via "on delete cascade" (ver schema.sql). Ao final, encerra a
+  /// sessão local, já que a conta não existe mais no servidor.
+  Future<Map<String, dynamic>> excluirConta(String senhaAtual) async {
+    try {
+      final email = _client.auth.currentUser?.email;
+      if (email == null) {
+        return {'code': 401, 'mensagem': 'Sessão expirada, faça login novamente'};
+      }
+      await _client.auth.signInWithPassword(email: email, password: senhaAtual);
+
+      final resposta = await _client.functions
+          .invoke('excluir-conta')
+          .timeout(const Duration(seconds: 30), onTimeout: () => throw Exception(
+              'A exclusão está demorando demais. Tente novamente em instantes.'));
+
+      final dados = resposta.data;
+      if (dados is Map && dados['erro'] != null) {
+        return {'code': 400, 'mensagem': dados['erro'].toString()};
+      }
+
+      await _client.auth.signOut();
+      return {'code': 200, 'mensagem': 'Conta excluída com sucesso.'};
+    } on AuthException catch (_) {
+      return {'code': 400, 'mensagem': 'Senha atual incorreta'};
+    } catch (e) {
+      return {
+        'code': 500,
+        'mensagem': e is Exception
+            ? e.toString().replaceFirst('Exception: ', '')
+            : 'Erro de conexão com o servidor',
+      };
+    }
   }
 }

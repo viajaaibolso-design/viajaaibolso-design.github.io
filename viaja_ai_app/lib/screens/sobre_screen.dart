@@ -56,9 +56,10 @@ class SobreScreen extends StatelessWidget {
           const Text(
             'O projeto nasceu como protótipo de conclusão do 3º período do curso de '
             'Análise e Desenvolvimento de Sistemas e está em evolução para se tornar '
-            'o Trabalho de Conclusão de Curso (TCC), com novas funcionalidades como '
-            'assistente de viagem com IA, leitura automática de notas fiscais e '
-            'conversão de câmbio.',
+            'o Trabalho de Conclusão de Curso (TCC), com funcionalidades como '
+            'assistente de viagem com IA (incluindo orientação sobre documentação e '
+            'vacinas para o destino), conversão de câmbio e armazenamento de '
+            'comprovantes de despesa.',
             style: TextStyle(fontSize: 14, height: 1.6, color: kTextDark),
           ),
           const SizedBox(height: 28),
