@@ -29,7 +29,7 @@
 -- 1. Repassa despesas de linhas duplicadas para a linha canônica (a de
 --    menor id) de cada nome de categoria.
 with canonicas as (
-  select nome, min(id) as id_canonico
+  select nome, min(id::text)::uuid as id_canonico
   from public.categorias
   group by nome
 ),
@@ -47,7 +47,7 @@ where d.categoria_id = m.id_duplicado;
 -- 2. Remove as duplicatas (agora sem nenhuma despesa apontando para
 --    elas).
 with canonicas as (
-  select nome, min(id) as id_canonico
+  select nome, min(id::text)::uuid as id_canonico
   from public.categorias
   group by nome
 )
