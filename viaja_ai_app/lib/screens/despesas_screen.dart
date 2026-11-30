@@ -115,8 +115,10 @@ class _DespesasScreenState extends State<DespesasScreen> {
       // qualquer caractere fora do intervalo Latin-1, tipo emoji numa
       // descrição de despesa).
       final bytes = Uint8List.fromList([0xEF, 0xBB, 0xBF, ...utf8.encode(csv)]);
-      final nomeViagem =
-          (_viagemSelecionada?.nome ?? 'viagem').replaceAll(RegExp(r'\s+'), '_');
+      // DEF-03: sanitiza acentuação e qualquer outro caractere que o
+      // Supabase Storage não aceite na chave do arquivo (ver
+      // sanitizarNomeArquivo em lib/utils/exportacao.dart).
+      final nomeViagem = sanitizarNomeArquivo(_viagemSelecionada?.nome ?? 'viagem');
       final caminho =
           '$_idUsuario/exportacoes/despesas_${nomeViagem}_${DateTime.now().millisecondsSinceEpoch}.csv';
       final url = await StorageService()
@@ -470,40 +472,56 @@ class _DespesasScreenState extends State<DespesasScreen> {
                       final dataStr =
                           '${dataSelecionada.year}-${dataSelecionada.month.toString().padLeft(2, '0')}-${dataSelecionada.day.toString().padLeft(2, '0')}';
 
-                      String? fotoUrl = comprovanteUrlExistente;
-                      if (comprovanteAlterado) {
-                        if (comprovanteBytes != null) {
-                          final caminho =
-                              '$_idUsuario/despesas/${DateTime.now().millisecondsSinceEpoch}.jpg';
-                          fotoUrl = await StorageService()
-                              .upload(caminho, comprovanteBytes!);
-                        } else {
-                          fotoUrl = null;
+                      // DEF-04: o mesmo problema do botão de remover (ver
+                      // _confirmarRemocao) existia aqui — qualquer exceção
+                      // no upload do comprovante ou no cadastrar/atualizar
+                      // ficava sem tratamento, virava só um erro no console
+                      // e _carregarDespesas() nunca era chamado, deixando a
+                      // tela desatualizada até um reload manual.
+                      try {
+                        String? fotoUrl = comprovanteUrlExistente;
+                        if (comprovanteAlterado) {
+                          if (comprovanteBytes != null) {
+                            final caminho =
+                                '$_idUsuario/despesas/${DateTime.now().millisecondsSinceEpoch}.jpg';
+                            fotoUrl = await StorageService()
+                                .upload(caminho, comprovanteBytes!);
+                          } else {
+                            fotoUrl = null;
+                          }
                         }
-                      }
 
-                      if (despesa != null) {
-                        await DespesaService().atualizar({
-                          'id_despesa': despesa.idDespesa,
-                          'descricao': descricaoCtrl.text.trim(),
-                          'valor': double.tryParse(valorCtrl.text) ?? 0,
-                          'data': dataStr,
-                          'forma_pagamento': formaPagamento,
-                          'categoria_id': categoriaSelecionada!.idCategoria,
-                          'foto_url': fotoUrl,
-                        });
-                      } else {
-                        await DespesaService().cadastrar({
-                          'descricao': descricaoCtrl.text.trim(),
-                          'valor': double.tryParse(valorCtrl.text) ?? 0,
-                          'data': dataStr,
-                          'forma_pagamento': formaPagamento,
-                          'viagem_id': _viagemSelecionada!.idViagem,
-                          'categoria_id': categoriaSelecionada!.idCategoria,
-                          'foto_url': fotoUrl,
-                        });
+                        if (despesa != null) {
+                          await DespesaService().atualizar({
+                            'id_despesa': despesa.idDespesa,
+                            'descricao': descricaoCtrl.text.trim(),
+                            'valor': double.tryParse(valorCtrl.text) ?? 0,
+                            'data': dataStr,
+                            'forma_pagamento': formaPagamento,
+                            'categoria_id': categoriaSelecionada!.idCategoria,
+                            'foto_url': fotoUrl,
+                          });
+                        } else {
+                          await DespesaService().cadastrar({
+                            'descricao': descricaoCtrl.text.trim(),
+                            'valor': double.tryParse(valorCtrl.text) ?? 0,
+                            'data': dataStr,
+                            'forma_pagamento': formaPagamento,
+                            'viagem_id': _viagemSelecionada!.idViagem,
+                            'categoria_id': categoriaSelecionada!.idCategoria,
+                            'foto_url': fotoUrl,
+                          });
+                        }
+                      } catch (e) {
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                              content: Text(
+                                  'Não foi possível salvar a despesa agora: ${e.toString().replaceFirst('Exception: ', '')}'),
+                              backgroundColor: Colors.red));
+                        }
+                      } finally {
+                        await _carregarDespesas();
                       }
-                      _carregarDespesas();
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: kPrimaryColor,
@@ -525,6 +543,21 @@ class _DespesasScreenState extends State<DespesasScreen> {
     );
   }
 
+  // DEF-04: antes, se DespesaService().remover() lançasse qualquer
+  // exceção (ex.: uma falha de rede, ou uma resposta do Supabase que o
+  // cliente não conseguisse interpretar), ela não era tratada aqui nem
+  // em nenhum lugar acima na pilha de chamadas — o Flutter só imprimia
+  // a exceção não tratada no console (o "erro JavaScript recorrente"
+  // relatado nos testes) e _carregarDespesas() nunca chegava a rodar,
+  // deixando a despesa removida ainda visível na tela até o usuário
+  // recarregar a página manualmente. Mesmo quando remover() tinha
+  // sucesso, qualquer problema OUTRO após ele (ex.: no próprio
+  // _carregarDespesas) ficava igualmente sem tratamento. Agora o fluxo
+  // inteiro fica em try/catch, com uma mensagem de erro visível ao
+  // usuário em vez de um erro silencioso só no console, e
+  // _carregarDespesas() roda sempre no finally — inclusive quando algo
+  // falha — para a lista nunca ficar dessincronizada do servidor sem
+  // precisar de um reload manual da página.
   Future<void> _confirmarRemocao(Despesa despesa) async {
     final confirmado = await showDialog<bool>(
       context: context,
@@ -543,9 +576,18 @@ class _DespesasScreenState extends State<DespesasScreen> {
         ],
       ),
     );
-    if (confirmado == true) {
+    if (confirmado != true) return;
+    try {
       await DespesaService().remover(despesa.idDespesa!);
-      _carregarDespesas();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(
+                'Não foi possível remover a despesa agora: ${e.toString().replaceFirst('Exception: ', '')}'),
+            backgroundColor: Colors.red));
+      }
+    } finally {
+      await _carregarDespesas();
     }
   }
 

@@ -197,24 +197,30 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
-  DateTime? _parseDataContexto(dynamic valor) {
-    if (valor is! String || valor.isEmpty) return null;
-    return DateTime.tryParse(valor);
-  }
-
   /// Abre a entrevista de planejamento (painel deslizante): destino,
-  /// datas, orçamento, meio de transporte e preferências. Pré-preenche o
-  /// que já dá pra aproveitar da viagem ativa, mas tudo é editável.
+  /// datas, orçamento, meio de transporte e preferências.
+  ///
+  /// DEF-05: esta entrevista é para planejar uma viagem NOVA, que pode
+  /// (e normalmente vai) ter destino e datas diferentes da viagem ativa
+  /// — por isso "destino", "dataInicio" e "dataFim" NÃO pré-preenchem
+  /// mais a partir de _contextoViagem (a viagem ativa). Antes, o campo
+  /// Destino vinha preenchido com o destino da viagem ativa; se o
+  /// usuário não reparasse e não apagasse esse texto antes de enviar, a
+  /// entrevista era enviada com o destino errado — foi exatamente o que
+  /// aconteceu no teste que gerou um roteiro para "Tibau do Sul e Pipa"
+  /// (destino da viagem ativa) em vez do destino informado na
+  /// entrevista. O orçamento aproximado continua pré-preenchido, por
+  /// ser só uma sugestão de valor de partida, não um dado que muda o
+  /// destino/data do roteiro gerado.
   Future<void> _abrirPlanejamento() async {
-    final destinoCtrl = TextEditingController(
-        text: _contextoViagem?['destino']?.toString() ?? '');
+    final destinoCtrl = TextEditingController();
     final orcamentoCtrl = TextEditingController(
         text: _contextoViagem?['orcamento'] != null
             ? _contextoViagem!['orcamento'].toString()
             : '');
     final preferenciasCtrl = TextEditingController();
-    DateTime? dataInicio = _parseDataContexto(_contextoViagem?['data_inicio']);
-    DateTime? dataFim = _parseDataContexto(_contextoViagem?['data_fim']);
+    DateTime? dataInicio;
+    DateTime? dataFim;
     String meioTransporte = 'Avião';
     String? erroDestino;
 

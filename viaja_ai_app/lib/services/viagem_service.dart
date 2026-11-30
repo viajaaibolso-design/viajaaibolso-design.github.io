@@ -122,6 +122,14 @@ class DashboardService {
   /// Monta, a partir de algumas consultas simples, o mesmo formato de
   /// resposta que o backend antigo devolvia em GET /dashboard/:id — assim
   /// a DashboardScreen não precisa mudar quase nada.
+  ///
+  /// DEF-02: as consultas de despesas (gasto de hoje, maior gasto e
+  /// últimas despesas) precisam ser filtradas pela viagem ativa — sem
+  /// esse filtro, elas somavam despesas de TODAS as viagens do usuário
+  /// (possivelmente em moedas locais diferentes) e exibiam o total com o
+  /// rótulo da moeda da viagem ativa, como se fosse tudo na mesma moeda.
+  /// Por isso a viagem ativa agora é resolvida ANTES dessas consultas,
+  /// em vez de ser buscada em paralelo com elas.
   Future<Map<String, dynamic>> getDashboard(String idUsuario) async {
     final hojeStr = _hojeIso();
 
@@ -141,40 +149,22 @@ class DashboardService {
       }
     }
 
-    // As 5 consultas abaixo não dependem uma da outra, então disparamos
-    // todas de uma vez com Future.wait em vez de uma atrás da outra: o
-    // tempo de carregamento do dashboard passa a ser o da consulta mais
-    // lenta, não a soma de todas — é essa tela que recarrega sempre que o
-    // usuário volta ao Início (por exemplo, depois de cadastrar uma
-    // viagem nova), então o ganho é sentido ali.
-    final resultados = await Future.wait([
+    // 1ª fase: perfil (para a viagem ativa escolhida manualmente) e a
+    // lista de viagens do usuário. Essas duas não dependem uma da outra,
+    // então seguem em paralelo — mas as despesas dependem do resultado
+    // desta fase, então só são buscadas depois (ver 2ª fase abaixo).
+    final primeiraFase = await Future.wait([
       buscarPerfil(),
       _client
           .from('viagens_resumo')
           .select()
           .eq('user_id', idUsuario)
           .order('data_inicio', ascending: false),
-      // RLS já restringe as despesas às viagens do usuário logado, então
-      // não é preciso filtrar por usuário aqui de novo.
-      _client.from('despesas').select('valor').eq('data', hojeStr),
-      _client
-          .from('despesas')
-          .select('valor, categorias(nome)')
-          .order('valor', ascending: false)
-          .limit(1),
-      _client
-          .from('despesas')
-          .select('descricao, valor, data, hora, categorias(nome, icone)')
-          .order('created_at', ascending: false)
-          .limit(5),
     ]);
 
-    final perfil = resultados[0] as Map<String, dynamic>?;
+    final perfil = primeiraFase[0] as Map<String, dynamic>?;
     final viagemAtivaId = perfil?['viagem_ativa_id'] as String?;
-    final viagens = resultados[1] as List;
-    final despesasHoje = resultados[2] as List;
-    final maiores = resultados[3] as List;
-    final ultimas = resultados[4] as List;
+    final viagens = primeiraFase[1] as List;
 
     Map<String, dynamic>? viagemAtiva;
 
@@ -200,6 +190,38 @@ class DashboardService {
       }
     }
     viagemAtiva ??= viagens.isNotEmpty ? viagens.first as Map<String, dynamic> : null;
+    final idViagemAtiva = viagemAtiva?['id'] as String?;
+
+    // 2ª fase: agora que já sabemos qual é a viagem ativa (ou que não há
+    // nenhuma), buscamos as despesas sempre filtradas por ela — nunca de
+    // todas as viagens do usuário de uma vez.
+    List despesasHoje = [];
+    List maiores = [];
+    List ultimas = [];
+    if (idViagemAtiva != null) {
+      final segundaFase = await Future.wait([
+        _client
+            .from('despesas')
+            .select('valor')
+            .eq('viagem_id', idViagemAtiva)
+            .eq('data', hojeStr),
+        _client
+            .from('despesas')
+            .select('valor, categorias(nome)')
+            .eq('viagem_id', idViagemAtiva)
+            .order('valor', ascending: false)
+            .limit(1),
+        _client
+            .from('despesas')
+            .select('descricao, valor, data, hora, categorias(nome, icone)')
+            .eq('viagem_id', idViagemAtiva)
+            .order('created_at', ascending: false)
+            .limit(5),
+      ]);
+      despesasHoje = segundaFase[0] as List;
+      maiores = segundaFase[1] as List;
+      ultimas = segundaFase[2] as List;
+    }
 
     double totalHoje = 0;
     for (final d in despesasHoje) {

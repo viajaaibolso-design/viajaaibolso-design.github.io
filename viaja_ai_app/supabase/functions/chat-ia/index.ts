@@ -198,10 +198,13 @@ Deno.serve(async (req: Request) => {
           }],
         },
         contents: conteudosGemini,
-        // O roteiro tem várias seções (custos, passagem, hospedagem,
-        // restaurante, às vezes carro) e precisa de mais espaço que uma
-        // resposta de chat comum.
-        generationConfig: { maxOutputTokens: modo === "roteiro" ? 2560 : 1024 },
+        // DEF-06: o roteiro tem várias seções (roteiro dia a dia, custos,
+        // passagem, hospedagem, restaurante, às vezes carro, documentação/
+        // vacinas) e o limite antigo (2560) não dava espaço suficiente para
+        // todas elas — a resposta saía cortada no meio de uma seção. O
+        // limite do chat comum também subiu, com a mesma folga relativa,
+        // para reduzir o risco de corte em respostas um pouco mais longas.
+        generationConfig: { maxOutputTokens: modo === "roteiro" ? 4096 : 1536 },
       }),
     });
 
@@ -225,12 +228,30 @@ Deno.serve(async (req: Request) => {
     }
 
     const dados = await respostaGemini.json();
-    const partes = dados?.candidates?.[0]?.content?.parts ?? [];
-    const texto = partes
+    const candidato = dados?.candidates?.[0];
+    const partes = candidato?.content?.parts ?? [];
+    let texto = partes
       .filter((p: Record<string, unknown>) => typeof p?.text === "string")
       .map((p: Record<string, unknown>) => p.text)
       .join("\n")
       .trim();
+
+    // DEF-06: mesmo com o limite de tokens maior acima, uma resposta
+    // ainda pode esgotar o orçamento de tokens antes de terminar (o
+    // Gemini sinaliza isso com finishReason "MAX_TOKENS"). Antes, esse
+    // caso devolvia o texto cortado no meio de uma frase/seção sem
+    // nenhum aviso — o usuário não tinha como saber que faltava parte da
+    // resposta. Agora isso fica explícito para quem está usando o app,
+    // em vez de passar despercebido.
+    if (candidato?.finishReason === "MAX_TOKENS" && texto) {
+      console.error(
+        "Resposta do Gemini truncada por MAX_TOKENS no modo:",
+        modo,
+      );
+      texto +=
+        "\n\n[Aviso: esta resposta foi cortada por exceder o limite de " +
+        "tamanho da IA. Tente novamente ou peça uma versão mais resumida.]";
+    }
 
     return new Response(
       JSON.stringify({

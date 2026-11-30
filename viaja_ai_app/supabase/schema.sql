@@ -55,7 +55,7 @@ create trigger on_auth_user_created
 -- ---------------------------------------------------------------------
 create table if not exists public.categorias (
   id uuid primary key default gen_random_uuid(),
-  nome text not null,
+  nome text not null unique,
   icone text not null
 );
 
@@ -74,7 +74,14 @@ insert into public.categorias (nome, icone) values
   ('Compras', 'shopping_bag'),
   ('Saúde', 'medical_services'),
   ('Outros', 'category')
-on conflict do nothing;
+-- "on conflict do nothing" (sem coluna-alvo) não detectava duplicidade
+-- nenhuma, porque "nome" não tinha uma restrição unique: cada reexecução
+-- deste bloco podia inserir linhas repetidas, algumas com o valor antigo
+-- de "icone" (ver DEF-01 e migracao_v6.sql, que corrige o banco que já
+-- está no ar). Agora, com "nome" unique, "on conflict (nome) do update"
+-- deixa este insert de verdade idempotente: reexecutar sempre atualiza
+-- o ícone para o valor atual em vez de arriscar duplicar a linha.
+on conflict (nome) do update set icone = excluded.icone;
 
 -- ---------------------------------------------------------------------
 -- 3. VIAGENS

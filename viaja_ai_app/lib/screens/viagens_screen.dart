@@ -89,9 +89,22 @@ class _ViagensScreenState extends State<ViagensScreen> {
         ],
       ),
     );
-    if (confirmado == true) {
+    if (confirmado != true) return;
+    // DEF-04: mesmo ajuste feito em despesas_screen.dart — sem
+    // try/catch aqui, uma falha em remover() virava só um erro de
+    // console (sem feedback ao usuário) e _carregar() nunca rodava,
+    // deixando a viagem removida ainda visível até um reload manual.
+    try {
       await ViagemService().remover(viagem.idViagem!);
-      _carregar();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(
+                'Não foi possível remover a viagem agora: ${e.toString().replaceFirst('Exception: ', '')}'),
+            backgroundColor: Colors.red));
+      }
+    } finally {
+      await _carregar();
     }
   }
 
