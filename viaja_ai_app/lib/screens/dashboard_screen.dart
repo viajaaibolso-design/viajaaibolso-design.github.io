@@ -416,13 +416,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
                       const SizedBox(height: 20),
 
-                      // Últimas despesas
+                      // Últimas despesas. Mostra o nome da viagem ativa logo
+                      // abaixo do título: sem isso, quem tem mais de uma
+                      // viagem cadastrada não tinha como saber, só olhando
+                      // essa lista, a qual viagem aquelas despesas pertenciam
+                      // (apesar de já serem sempre só da viagem ativa, nunca
+                      // de todas misturadas — ver DEF-02).
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Últimas despesas',
-                              style: TextStyle(
-                                  fontWeight: FontWeight.bold, fontSize: 16)),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('Últimas despesas',
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16)),
+                              if (viagem != null && viagem['nome'] != null)
+                                Text(viagem['nome'] as String,
+                                    style: const TextStyle(
+                                        color: kTextGrey, fontSize: 12)),
+                            ],
+                          ),
                           TextButton(
                             onPressed: () => Navigator.push(
                                 context,
