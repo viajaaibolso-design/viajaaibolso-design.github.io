@@ -45,18 +45,27 @@ const corsHeaders = {
 };
 
 const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
-// Gemini 3.5 Flash: modelo rápido e gratuito no tier free do Google AI
+// Gemini 3.8 Flash: modelo rápido e gratuito no tier free do Google AI
 // Studio, mais que suficiente pra um assistente de perguntas sobre
 // gastos de viagem. Pra trocar de modelo, basta configurar o secret
 // GEMINI_MODEL no Supabase (não precisa mexer no código).
-const GEMINI_MODEL = Deno.env.get("GEMINI_MODEL") ?? "gemini-3.5-flash";
-// DEF-07: por ser um modelo recém-lançado, o Gemini 3.5 Flash tem picos de
-// alta demanda (erro 503 "UNAVAILABLE" direto da API do Google) em certos
-// horários, o que aparecia pro usuário como "erro 502" no app. O modelo de
-// fallback (mais estável, por já estar em produção há mais tempo) é
-// tentado quando o principal continua indisponível mesmo após o retry.
+//
+// DEF-09: o Google aposentou os modelos usados antes aqui (gemini-3.5-flash
+// e, no fallback, gemini-2.5-flash) sem avisar o app — a API passou a
+// responder 404 "model ... is no longer available" (ou simplesmente nunca
+// respondia, no caso do principal), o que aparecia pro usuário como
+// "erro 502". Modelo e fallback atualizados pros indicados como estáveis
+// pela documentação do Gemini nesta data; se o Google aposentar de novo,
+// o sintoma é o mesmo (ver DEF-07 logo abaixo) e a correção é sempre
+// trocar esses dois nomes de modelo.
+const GEMINI_MODEL = Deno.env.get("GEMINI_MODEL") ?? "gemini-3.8-flash";
+// DEF-07: por ser um modelo recém-lançado, o Gemini (principal) pode ter
+// picos de alta demanda (erro 503 "UNAVAILABLE" direto da API do Google)
+// em certos horários, o que aparecia pro usuário como "erro 502" no app.
+// O modelo de fallback (de uma geração mais estabelecida) é tentado quando
+// o principal continua indisponível mesmo após o retry.
 const GEMINI_MODEL_FALLBACK =
-  Deno.env.get("GEMINI_MODEL_FALLBACK") ?? "gemini-2.5-flash";
+  Deno.env.get("GEMINI_MODEL_FALLBACK") ?? "gemini-3.6-flash";
 // Quanto tempo esperar por uma resposta do Gemini antes de desistir dessa
 // tentativa e seguir pro retry/fallback, em vez de deixar o usuário
 // esperando indefinidamente por um modelo que travou.
@@ -111,7 +120,9 @@ async function gerarConteudoComResiliencia(
 
   let ultimaResposta: Response | null = null;
 
-  for (const { modelo, comRetry } of tentativas) {
+  for (let i = 0; i < tentativas.length; i++) {
+    const { modelo, comRetry } = tentativas[i];
+    const ehUltimoModeloDaLista = i === tentativas.length - 1;
     const maxTentativasModelo = comRetry ? 2 : 1;
     for (let tentativa = 1; tentativa <= maxTentativasModelo; tentativa++) {
       try {
@@ -121,9 +132,16 @@ async function gerarConteudoComResiliencia(
         ultimaResposta = resposta;
         if (!erroTransitorio(resposta.status)) {
           // Erro que não é de sobrecarga/limite (ex.: chave inválida,
-          // payload malformado) — não adianta tentar de novo nem trocar
-          // de modelo, então devolve direto pra quem chamou registrar.
-          return resposta;
+          // payload malformado, nome de modelo inválido/aposentado pelo
+          // Google — DEF-09) — não adianta tentar de novo NESTE modelo,
+          // mas ainda vale tentar o próximo da lista, já que o problema
+          // pode ser específico deste modelo (ex.: só ele foi aposentado).
+          console.error(
+            `Gemini (${modelo}) recusou a requisição (tentativa ${tentativa}/${maxTentativasModelo}, modo ${modo}):`,
+            resposta.status,
+          );
+          if (ehUltimoModeloDaLista) return resposta;
+          break;
         }
         console.error(
           `Gemini (${modelo}) indisponível (tentativa ${tentativa}/${maxTentativasModelo}, modo ${modo}):`,
