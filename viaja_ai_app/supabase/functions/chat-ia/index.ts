@@ -62,14 +62,23 @@ const GEMINI_MODEL = Deno.env.get("GEMINI_MODEL") ?? "gemini-3.8-flash";
 // DEF-07: por ser um modelo recém-lançado, o Gemini (principal) pode ter
 // picos de alta demanda (erro 503 "UNAVAILABLE" direto da API do Google)
 // em certos horários, o que aparecia pro usuário como "erro 502" no app.
-// O modelo de fallback (de uma geração mais estabelecida) é tentado quando
-// o principal continua indisponível mesmo após o retry.
+// O modelo de fallback é tentado quando o principal continua indisponível
+// mesmo após o retry.
+//
+// DEF-10: no modo "roteiro" (resposta mais longa/pesada), já vimos os DOIS
+// modelos devolverem 503 "high demand" na mesma requisição — o pico de
+// demanda não é exclusivo de um modelo. Por isso o fallback agora também
+// tem retry (2 tentativas, igual ao principal) em vez de uma só, dobrando
+// a chance de pegar uma janela sem sobrecarga antes de desistir.
 const GEMINI_MODEL_FALLBACK =
   Deno.env.get("GEMINI_MODEL_FALLBACK") ?? "gemini-3.6-flash";
 // Quanto tempo esperar por uma resposta do Gemini antes de desistir dessa
 // tentativa e seguir pro retry/fallback, em vez de deixar o usuário
-// esperando indefinidamente por um modelo que travou.
-const GEMINI_TIMEOUT_MS = 20_000;
+// esperando indefinidamente por um modelo que travou. Reduzido de 20s pra
+// 15s no DEF-10 pra sobrar orçamento de tempo pro retry extra do fallback
+// sem estourar o timeout do app (ver GEMINI_TIMEOUT_MS * 4 + esperas entre
+// tentativas = pior caso teórico, e os timeouts do lado do app em chat_service.dart).
+const GEMINI_TIMEOUT_MS = 15_000;
 
 /** Erros transitórios do Gemini (sobrecarga/limite) valem retry; os demais não. */
 function erroTransitorio(status: number): boolean {
@@ -114,7 +123,7 @@ async function gerarConteudoComResiliencia(
   const tentativas: Array<{ modelo: string; comRetry: boolean }> = [
     { modelo: GEMINI_MODEL, comRetry: true },
     ...(GEMINI_MODEL_FALLBACK !== GEMINI_MODEL
-      ? [{ modelo: GEMINI_MODEL_FALLBACK, comRetry: false }]
+      ? [{ modelo: GEMINI_MODEL_FALLBACK, comRetry: true }]
       : []),
   ];
 

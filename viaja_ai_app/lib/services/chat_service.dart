@@ -95,10 +95,14 @@ class ChatService {
     // Sem timeout aqui, uma falha de rede ou lentidão no servidor deixava
     // o app esperando pra sempre, com o indicador de "digitando" preso na
     // tela — o usuário via isso como "trava e não faz nada". Agora, depois
-    // de 45s sem resposta, cai no catch do chamador com uma mensagem
+    // de 65s sem resposta, cai no catch do chamador com uma mensagem
     // explicando o que houve, em vez de ficar carregando indefinidamente.
+    // DEF-10: subiu de 45s pra 65s porque a Edge Function agora pode fazer
+    // até 4 tentativas no Gemini (2 no modelo principal + 2 no fallback,
+    // ver chat-ia/index.ts) antes de desistir, pra aguentar picos de alta
+    // demanda que às vezes atingem os dois modelos na mesma requisição.
     final res = await _client.functions.invoke('chat-ia', body: corpo).timeout(
-      const Duration(seconds: 45),
+      const Duration(seconds: 65),
       onTimeout: () => throw Exception(
           'O assistente está demorando demais para responder. Tente novamente em instantes.'),
     );
@@ -167,11 +171,12 @@ class ChatService {
     };
 
     // Mesmo motivo do timeout em enviarMensagem() acima, com um limite um
-    // pouco maior (60s) porque o roteiro pede uma resposta bem mais longa
+    // pouco maior (75s) porque o roteiro pede uma resposta bem mais longa
     // da IA (maxOutputTokens maior na Edge Function) e naturalmente demora
-    // mais que uma pergunta de chat comum.
+    // mais que uma pergunta de chat comum — DEF-10 aplica o mesmo motivo do
+    // retry extra do fallback aqui também.
     final res = await _client.functions.invoke('chat-ia', body: corpo).timeout(
-      const Duration(seconds: 60),
+      const Duration(seconds: 75),
       onTimeout: () => throw Exception(
           'Gerar o roteiro está demorando demais. Tente novamente em instantes.'),
     );
