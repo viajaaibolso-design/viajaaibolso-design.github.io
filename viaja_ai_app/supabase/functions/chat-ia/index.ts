@@ -50,6 +50,107 @@ const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
 // gastos de viagem. Pra trocar de modelo, basta configurar o secret
 // GEMINI_MODEL no Supabase (não precisa mexer no código).
 const GEMINI_MODEL = Deno.env.get("GEMINI_MODEL") ?? "gemini-3.5-flash";
+// DEF-07: por ser um modelo recém-lançado, o Gemini 3.5 Flash tem picos de
+// alta demanda (erro 503 "UNAVAILABLE" direto da API do Google) em certos
+// horários, o que aparecia pro usuário como "erro 502" no app. O modelo de
+// fallback (mais estável, por já estar em produção há mais tempo) é
+// tentado quando o principal continua indisponível mesmo após o retry.
+const GEMINI_MODEL_FALLBACK =
+  Deno.env.get("GEMINI_MODEL_FALLBACK") ?? "gemini-2.5-flash";
+// Quanto tempo esperar por uma resposta do Gemini antes de desistir dessa
+// tentativa e seguir pro retry/fallback, em vez de deixar o usuário
+// esperando indefinidamente por um modelo que travou.
+const GEMINI_TIMEOUT_MS = 20_000;
+
+/** Erros transitórios do Gemini (sobrecarga/limite) valem retry; os demais não. */
+function erroTransitorio(status: number): boolean {
+  return status === 503 || status === 429;
+}
+
+/** Uma tentativa de chamada ao Gemini, com timeout próprio. */
+async function chamarGemini(
+  modelo: string,
+  payload: Record<string, unknown>,
+): Promise<Response> {
+  const url =
+    `https://generativelanguage.googleapis.com/v1beta/models/` +
+    `${modelo}:generateContent`;
+  const controlador = new AbortController();
+  const timeoutId = setTimeout(() => controlador.abort(), GEMINI_TIMEOUT_MS);
+  try {
+    return await fetch(url, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-goog-api-key": GEMINI_API_KEY!,
+      },
+      body: JSON.stringify(payload),
+      signal: controlador.signal,
+    });
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+/**
+ * Chama o Gemini com retry (no mesmo modelo) e, se continuar indisponível,
+ * cai para o modelo de fallback. Devolve a última resposta obtida (ok ou
+ * não) para quem chamou decidir o que fazer — só lança se nem a rede
+ * respondeu (timeout/abort), que é tratado como transitório também.
+ */
+async function gerarConteudoComResiliencia(
+  payload: Record<string, unknown>,
+  modo: string,
+): Promise<Response> {
+  const tentativas: Array<{ modelo: string; comRetry: boolean }> = [
+    { modelo: GEMINI_MODEL, comRetry: true },
+    ...(GEMINI_MODEL_FALLBACK !== GEMINI_MODEL
+      ? [{ modelo: GEMINI_MODEL_FALLBACK, comRetry: false }]
+      : []),
+  ];
+
+  let ultimaResposta: Response | null = null;
+
+  for (const { modelo, comRetry } of tentativas) {
+    const maxTentativasModelo = comRetry ? 2 : 1;
+    for (let tentativa = 1; tentativa <= maxTentativasModelo; tentativa++) {
+      try {
+        const resposta = await chamarGemini(modelo, payload);
+        if (resposta.ok) return resposta;
+
+        ultimaResposta = resposta;
+        if (!erroTransitorio(resposta.status)) {
+          // Erro que não é de sobrecarga/limite (ex.: chave inválida,
+          // payload malformado) — não adianta tentar de novo nem trocar
+          // de modelo, então devolve direto pra quem chamou registrar.
+          return resposta;
+        }
+        console.error(
+          `Gemini (${modelo}) indisponível (tentativa ${tentativa}/${maxTentativasModelo}, modo ${modo}):`,
+          resposta.status,
+        );
+      } catch (e) {
+        // Timeout (abort) ou falha de rede: trata como transitório e
+        // segue pro próxima tentativa/modelo.
+        console.error(
+          `Gemini (${modelo}) sem resposta em até ${GEMINI_TIMEOUT_MS}ms ` +
+            `(tentativa ${tentativa}/${maxTentativasModelo}, modo ${modo}):`,
+          e,
+        );
+      }
+      const ehUltimaTentativaDesteModelo = tentativa === maxTentativasModelo;
+      if (!ehUltimaTentativaDesteModelo) {
+        await new Promise((r) => setTimeout(r, 700));
+      }
+    }
+  }
+
+  // Todas as tentativas (modelo principal + fallback) falharam por motivo
+  // transitório: devolve a última resposta recebida (se houve alguma) pra
+  // quem chamou extrair o texto do erro pro log.
+  if (ultimaResposta) return ultimaResposta;
+  throw new Error("Nenhuma resposta do Gemini (timeout em todas as tentativas).");
+}
 
 function montarSystemPromptRoteiro(entrevista: Record<string, unknown>): string {
   const meioTransporte =
@@ -179,17 +280,8 @@ Deno.serve(async (req: Request) => {
         parts: [{ text: String(m.conteudo) }],
       }));
 
-    const url =
-      `https://generativelanguage.googleapis.com/v1beta/models/` +
-      `${GEMINI_MODEL}:generateContent`;
-
-    const respostaGemini = await fetch(url, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-goog-api-key": GEMINI_API_KEY,
-      },
-      body: JSON.stringify({
+    const respostaGemini = await gerarConteudoComResiliencia(
+      {
         systemInstruction: {
           parts: [{
             text: modo === "roteiro"
@@ -205,8 +297,9 @@ Deno.serve(async (req: Request) => {
         // limite do chat comum também subiu, com a mesma folga relativa,
         // para reduzir o risco de corte em respostas um pouco mais longas.
         generationConfig: { maxOutputTokens: modo === "roteiro" ? 4096 : 1536 },
-      }),
-    });
+      },
+      modo,
+    );
 
     if (!respostaGemini.ok) {
       const erroTexto = await respostaGemini.text();
