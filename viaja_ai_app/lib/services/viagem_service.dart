@@ -119,62 +119,42 @@ class DashboardService {
         '${hoje.day.toString().padLeft(2, '0')}';
   }
 
-  /// Monta, a partir de algumas consultas simples, o mesmo formato de
-  /// resposta que o backend antigo devolvia em GET /dashboard/:id — assim
-  /// a DashboardScreen não precisa mudar quase nada.
+  /// Monta, a partir de 2 chamadas RPC (migracao_v7.sql), o mesmo
+  /// formato de resposta que o backend antigo devolvia em
+  /// GET /dashboard/:id — assim a DashboardScreen não precisa mudar.
   ///
-  /// DEF-02: as consultas de despesas (gasto de hoje, maior gasto e
-  /// últimas despesas) precisam ser filtradas pela viagem ativa — sem
-  /// esse filtro, elas somavam despesas de TODAS as viagens do usuário
-  /// (possivelmente em moedas locais diferentes) e exibiam o total com o
-  /// rótulo da moeda da viagem ativa, como se fosse tudo na mesma moeda.
-  /// Por isso a viagem ativa agora é resolvida ANTES dessas consultas,
-  /// em vez de ser buscada em paralelo com elas.
+  /// DEF-02: as despesas (gasto de hoje, maior gasto e últimas despesas)
+  /// são sempre filtradas pela viagem ativa — sem esse filtro, somariam
+  /// despesas de TODAS as viagens do usuário (possivelmente em moedas
+  /// locais diferentes) e exibiriam o total com o rótulo da moeda da
+  /// viagem ativa, como se fosse tudo na mesma moeda. Por isso a viagem
+  /// ativa é resolvida ANTES da 2ª chamada.
+  ///
+  /// DEF-08: antes esse método fazia até 5 consultas HTTP separadas
+  /// (perfil, viagens, gasto de hoje, maior gasto, últimas despesas).
+  /// Cada uma paga o custo de ida e volta até o servidor do Supabase —
+  /// com o banco hospedado nos EUA, isso é bem perceptível para quem
+  /// acessa do Brasil. As funções dashboard_fase1/dashboard_fase2 (ver
+  /// migracao_v7.sql) fazem o mesmo trabalho dentro do banco e devolvem
+  /// tudo em 1 chamada cada, reduzindo de 5 idas ao banco para 2.
   Future<Map<String, dynamic>> getDashboard(String idUsuario) async {
     final hojeStr = _hojeIso();
 
-    // Busca isolada e tolerante a falha: se a migração v4 (coluna
-    // viagem_ativa_id) ainda não tiver sido aplicada no banco, o resto do
-    // dashboard continua funcionando normalmente (cai no fallback
-    // automático por data, como antes da v4).
-    Future<Map<String, dynamic>?> buscarPerfil() async {
-      try {
-        return await _client
-            .from('profiles')
-            .select('viagem_ativa_id')
-            .eq('id', idUsuario)
-            .single();
-      } catch (_) {
-        return null;
-      }
+    Map<String, dynamic> fase1;
+    try {
+      final resposta = await _client.rpc('dashboard_fase1', params: {
+        'p_user_id': idUsuario,
+      });
+      fase1 = resposta as Map<String, dynamic>;
+    } catch (_) {
+      // Tolerante a falha: se a função ainda não existir no banco
+      // (migracao_v7 não aplicada) ou a chamada falhar por qualquer
+      // motivo, o dashboard aparece vazio em vez de quebrar a tela.
+      fase1 = const {'viagem_ativa_id': null, 'viagens': []};
     }
 
-    // Mesmo molde de função tolerante a falha usada em buscarPerfil():
-    // precisa ter um tipo de retorno explícito para o Future.wait([...])
-    // abaixo conseguir inferir corretamente o tipo da lista (sem isso, o
-    // compilador do Flutter Web falha com "List<Object> can't be
-    // assigned to Iterable<Future<dynamic>>").
-    Future<List<dynamic>> buscarViagens() async {
-      final resposta = await _client
-          .from('viagens_resumo')
-          .select()
-          .eq('user_id', idUsuario)
-          .order('data_inicio', ascending: false);
-      return resposta as List<dynamic>;
-    }
-
-    // 1ª fase: perfil (para a viagem ativa escolhida manualmente) e a
-    // lista de viagens do usuário. Essas duas não dependem uma da outra,
-    // então seguem em paralelo — mas as despesas dependem do resultado
-    // desta fase, então só são buscadas depois (ver 2ª fase abaixo).
-    final primeiraFase = await Future.wait<dynamic>([
-      buscarPerfil(),
-      buscarViagens(),
-    ]);
-
-    final perfil = primeiraFase[0] as Map<String, dynamic>?;
-    final viagemAtivaId = perfil?['viagem_ativa_id'] as String?;
-    final viagens = primeiraFase[1] as List;
+    final viagemAtivaId = fase1['viagem_ativa_id'] as String?;
+    final viagens = (fase1['viagens'] as List?) ?? const [];
 
     Map<String, dynamic>? viagemAtiva;
 
@@ -202,65 +182,44 @@ class DashboardService {
     viagemAtiva ??= viagens.isNotEmpty ? viagens.first as Map<String, dynamic> : null;
     final idViagemAtiva = viagemAtiva?['id'] as String?;
 
-    // 2ª fase: agora que já sabemos qual é a viagem ativa (ou que não há
-    // nenhuma), buscamos as despesas sempre filtradas por ela — nunca de
-    // todas as viagens do usuário de uma vez.
-    List despesasHoje = [];
-    List maiores = [];
-    List ultimas = [];
-    if (idViagemAtiva != null) {
-      final segundaFase = await Future.wait([
-        _client
-            .from('despesas')
-            .select('valor')
-            .eq('viagem_id', idViagemAtiva)
-            .eq('data', hojeStr),
-        _client
-            .from('despesas')
-            .select('valor, categorias(nome)')
-            .eq('viagem_id', idViagemAtiva)
-            .order('valor', ascending: false)
-            .limit(1),
-        _client
-            .from('despesas')
-            .select('descricao, valor, data, hora, categorias(nome, icone)')
-            .eq('viagem_id', idViagemAtiva)
-            .order('created_at', ascending: false)
-            .limit(5),
-      ]);
-      despesasHoje = segundaFase[0] as List;
-      maiores = segundaFase[1] as List;
-      ultimas = segundaFase[2] as List;
-    }
-
     double totalHoje = 0;
-    for (final d in despesasHoje) {
-      totalHoje += (d['valor'] as num).toDouble();
-    }
-
+    int qtdHoje = 0;
     Map<String, dynamic>? maiorGasto;
-    if (maiores.isNotEmpty) {
-      final m = maiores.first as Map<String, dynamic>;
-      final cat = m['categorias'] as Map<String, dynamic>?;
-      maiorGasto = {'valor': m['valor'], 'categoria': cat?['nome']};
-    }
+    List ultimasFormatadas = const [];
 
-    final ultimasFormatadas = ultimas.map((e) {
-      final d = e as Map<String, dynamic>;
-      final cat = d['categorias'] as Map<String, dynamic>?;
-      return {
-        'descricao': d['descricao'],
-        'valor': d['valor'],
-        'data': d['data'],
-        'hora': d['hora'],
-        'categoria': cat?['nome'],
-        'icone': cat?['icone'],
-      };
-    }).toList();
+    if (idViagemAtiva != null) {
+      Map<String, dynamic> fase2;
+      try {
+        final resposta = await _client.rpc('dashboard_fase2', params: {
+          'p_viagem_id': idViagemAtiva,
+          'p_hoje': hojeStr,
+        });
+        fase2 = resposta as Map<String, dynamic>;
+      } catch (_) {
+        fase2 = const {
+          'despesas_hoje': [],
+          'maior_gasto': null,
+          'ultimas_despesas': [],
+        };
+      }
+
+      final despesasHoje = (fase2['despesas_hoje'] as List?) ?? const [];
+      for (final d in despesasHoje) {
+        totalHoje += (d['valor'] as num).toDouble();
+      }
+      qtdHoje = despesasHoje.length;
+
+      final mg = fase2['maior_gasto'] as Map<String, dynamic>?;
+      if (mg != null && mg['valor'] != null) {
+        maiorGasto = {'valor': mg['valor'], 'categoria': mg['categoria']};
+      }
+
+      ultimasFormatadas = (fase2['ultimas_despesas'] as List?) ?? const [];
+    }
 
     return {
       'viagem_ativa': viagemAtiva,
-      'gastos_hoje': {'total': totalHoje, 'quantidade': despesasHoje.length},
+      'gastos_hoje': {'total': totalHoje, 'quantidade': qtdHoje},
       'maior_gasto': maiorGasto,
       'ultimas_despesas': ultimasFormatadas,
     };
