@@ -149,17 +149,27 @@ class DashboardService {
       }
     }
 
+    // Mesmo molde de função tolerante a falha usada em buscarPerfil():
+    // precisa ter um tipo de retorno explícito para o Future.wait([...])
+    // abaixo conseguir inferir corretamente o tipo da lista (sem isso, o
+    // compilador do Flutter Web falha com "List<Object> can't be
+    // assigned to Iterable<Future<dynamic>>").
+    Future<List<dynamic>> buscarViagens() async {
+      final resposta = await _client
+          .from('viagens_resumo')
+          .select()
+          .eq('user_id', idUsuario)
+          .order('data_inicio', ascending: false);
+      return resposta as List<dynamic>;
+    }
+
     // 1ª fase: perfil (para a viagem ativa escolhida manualmente) e a
     // lista de viagens do usuário. Essas duas não dependem uma da outra,
     // então seguem em paralelo — mas as despesas dependem do resultado
     // desta fase, então só são buscadas depois (ver 2ª fase abaixo).
-    final primeiraFase = await Future.wait([
+    final primeiraFase = await Future.wait<dynamic>([
       buscarPerfil(),
-      _client
-          .from('viagens_resumo')
-          .select()
-          .eq('user_id', idUsuario)
-          .order('data_inicio', ascending: false),
+      buscarViagens(),
     ]);
 
     final perfil = primeiraFase[0] as Map<String, dynamic>?;
