@@ -29,71 +29,103 @@ class TermosScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: const [
             _Secao(
-              titulo: '1. Sobre o ViajAí Bolso',
+              titulo: '1. Sobre o app',
               corpo:
                   'O ViajAí Bolso é um aplicativo para controle e gestão visual de gastos em '
-                  'viagens, desenvolvido como Trabalho de Conclusão de Curso do curso de '
-                  'Análise e Desenvolvimento de Sistemas. Ao criar uma conta, você concorda '
-                  'com os termos descritos nesta página.',
+                  'viagens. Ele foi desenvolvido como projeto acadêmico (Trabalho de Conclusão '
+                  'de Curso de Análise e Desenvolvimento de Sistemas) e é oferecido sem fins '
+                  'comerciais. Ao criar uma conta ou usar o app, você concorda com estes termos.',
             ),
             _Secao(
-              titulo: '2. Cadastro e conta',
+              titulo: '2. Quais dados coletamos',
               corpo:
-                  'Para usar o app, é necessário criar uma conta informando nome, e-mail e '
-                  'senha. Você é responsável por manter a confidencialidade da sua senha e '
-                  'por todas as atividades realizadas na sua conta. A senha é armazenada de '
-                  'forma segura (com hashing) pelo provedor de autenticação utilizado pelo '
-                  'app (Supabase) — o ViajAí Bolso nunca tem acesso à sua senha em texto '
-                  'legível.',
+                  'Dados da conta: e-mail e senha (a senha é protegida e não fica visível para '
+                  'a equipe).\n\n'
+                  'Dados de uso: viagens cadastradas, orçamentos, despesas e categorias.\n\n'
+                  'Conversas com o Agente de vIAgens: as mensagens que você envia e as '
+                  'respostas recebidas.\n\n'
+                  'Arquivos enviados por você, como foto de perfil, foto de capa das viagens e '
+                  'comprovantes de despesas.\n\n'
+                  'Não coletamos dados bancários, números de cartão nem sua localização.',
             ),
             _Secao(
-              titulo: '3. Quais dados coletamos',
+              titulo: '3. Para que usamos os dados',
               corpo:
-                  'Coletamos apenas os dados necessários para o funcionamento do app: nome, '
-                  'e-mail e, opcionalmente, uma foto de perfil; os dados das viagens que você '
-                  'cadastra (nome, destino, datas, orçamento e foto de capa); e os dados das '
-                  'despesas vinculadas a cada viagem (descrição, valor, data, categoria, '
-                  'forma de pagamento e, quando anexado, a foto do comprovante).',
+                  'Usamos os dados para: criar e manter sua conta; mostrar suas viagens, '
+                  'despesas e gráficos de orçamento; gerar respostas e roteiros com o Agente de '
+                  'vIAgens; converter valores entre moedas; e melhorar o funcionamento do '
+                  'app.\n\n'
+                  'Não vendemos seus dados e não os usamos para publicidade.',
             ),
             _Secao(
-              titulo: '4. Como usamos e protegemos seus dados',
+              titulo: '4. Onde os dados ficam guardados e com quem são compartilhados',
               corpo:
-                  'Seus dados são usados exclusivamente para exibir suas próprias viagens e '
-                  'despesas dentro do app — nunca são vendidos ou compartilhados com '
-                  'terceiros para fins de publicidade. Toda comunicação entre o app e o '
-                  'servidor é feita via HTTPS. No banco de dados, regras de segurança em '
-                  'nível de linha (Row Level Security) garantem que cada usuário só '
-                  'consegue ler ou alterar os próprios dados — nem outros usuários do app '
-                  'têm acesso a eles.',
+                  'Seus dados ficam armazenados no Supabase, um serviço de banco de dados e '
+                  'autenticação. O acesso é protegido por regras de segurança que permitem que '
+                  'cada usuário veja apenas os seus próprios registros.\n\n'
+                  'As mensagens enviadas ao Agente de vIAgens são processadas pelo Google '
+                  'Gemini (serviço de inteligência artificial) para gerar as respostas. Evite '
+                  'escrever dados sensíveis, como documentos, senhas ou dados bancários, no '
+                  'chat.\n\n'
+                  'A conversão de moedas usa a API pública e gratuita ExchangeRate-API '
+                  '(open.er-api.com) como serviço externo de cotação. Nessa consulta são '
+                  'enviadas apenas as moedas e os valores, sem seus dados pessoais.\n\n'
+                  'O app é hospedado no GitHub Pages.\n\n'
+                  'Esses serviços têm suas próprias políticas de privacidade.',
             ),
             _Secao(
-              titulo: '5. Seus direitos (LGPD)',
+              titulo: '5. Respostas da inteligência artificial',
               corpo:
-                  'Em conformidade com a Lei Geral de Proteção de Dados (Lei nº 13.709/2018), '
-                  'você pode, a qualquer momento: consultar e editar seus dados de perfil '
-                  'diretamente no app; excluir suas viagens e despesas; e solicitar a '
-                  'exclusão completa da sua conta e dos dados associados, entrando em '
-                  'contato pelo canal de Suporte.',
+                  'O Agente de vIAgens usa IA e pode cometer erros. Preços, tempos de viagem, '
+                  'distâncias, documentos exigidos e demais informações são estimativas e devem '
+                  'ser conferidos em fontes oficiais antes de você tomar decisões ou fazer '
+                  'reservas. O app não se responsabiliza por decisões tomadas com base apenas '
+                  'nas respostas da IA.',
             ),
             _Secao(
-              titulo: '6. Uso adequado do app',
+              titulo: '6. Seus direitos (LGPD)',
               corpo:
-                  'O ViajAí Bolso deve ser usado apenas para o controle pessoal de gastos de '
-                  'viagem. Os valores e estimativas eventualmente sugeridos pelo app (como '
-                  'conversões de câmbio) têm caráter informativo e podem não refletir com '
-                  'exatidão valores praticados no momento da sua viagem.',
+                  'Conforme a Lei Geral de Proteção de Dados (Lei nº 13.709/2018), você pode: '
+                  'consultar e corrigir seus dados; excluir viagens e despesas a qualquer '
+                  'momento; solicitar a exclusão da sua conta e de todos os dados associados; e '
+                  'pedir informações sobre como seus dados são tratados.\n\n'
+                  'Para exercer esses direitos, entre em contato pelo e-mail informado ao final '
+                  'desta página.',
             ),
             _Secao(
-              titulo: '7. Alterações destes termos',
+              titulo: '7. Por quanto tempo guardamos os dados',
               corpo:
-                  'Como o app está em desenvolvimento contínuo (projeto acadêmico em '
-                  'evolução), este documento pode ser atualizado conforme novas '
-                  'funcionalidades forem adicionadas. A versão mais recente estará sempre '
-                  'disponível nesta tela.',
+                  'Mantemos seus dados enquanto sua conta estiver ativa. Se você pedir a '
+                  'exclusão, os dados serão removidos em até 30 dias.',
+            ),
+            _Secao(
+              titulo: '8. Segurança',
+              corpo:
+                  'Usamos autenticação, conexão segura (HTTPS) e regras de acesso por usuário. '
+                  'Mesmo assim, nenhum sistema é 100% seguro, e você também deve proteger sua '
+                  'senha.',
+            ),
+            _Secao(
+              titulo: '9. Regras de uso',
+              corpo:
+                  'Você concorda em usar o app de forma legal e em não tentar acessar dados de '
+                  'outras pessoas nem prejudicar o funcionamento do sistema. Por ser um projeto '
+                  'acadêmico, o app pode sofrer mudanças, instabilidades ou ser encerrado sem '
+                  'aviso prévio.',
+            ),
+            _Secao(
+              titulo: '10. Alterações neste documento',
+              corpo:
+                  'Podemos atualizar estes termos. A data da última atualização estará sempre '
+                  'ao final desta página.',
+            ),
+            _Secao(
+              titulo: '11. Contato',
+              corpo: 'Dúvidas ou pedidos sobre seus dados: viajaaibolso@gmail.com',
             ),
             SizedBox(height: 8),
             Text(
-              'Última atualização: setembro de 2026.',
+              'Última atualização: dezembro de 2026.',
               style: TextStyle(color: kTextGrey, fontSize: 12.5),
             ),
           ],
