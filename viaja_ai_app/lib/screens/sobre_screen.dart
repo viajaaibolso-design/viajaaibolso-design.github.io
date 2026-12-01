@@ -47,9 +47,18 @@ class SobreScreen extends StatelessWidget {
           ),
           const SizedBox(height: 28),
           const Text(
-            'O ViajAí Bolso é um aplicativo para controle e gestão visual de gastos '
-            'em viagens: cadastre suas viagens, registre despesas por categoria e '
-            'acompanhe o quanto já foi gasto em relação ao orçamento planejado.',
+            'O ViajAí Bolso ajuda você a viajar com tranquilidade e sem estourar o '
+            'orçamento. Cadastre suas viagens, defina quanto pretende gastar e '
+            'registre cada despesa por categoria, como hospedagem, alimentação, '
+            'transporte e passeios. Acompanhe em gráficos simples o quanto já foi '
+            'gasto e o quanto ainda resta, tudo em um só lugar.',
+            style: TextStyle(fontSize: 14, height: 1.6, color: kTextDark),
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'Com o Agente de vIAgens, você tira dúvidas sobre destinos e recebe '
+            'roteiros personalizados, e com a conversão de câmbio vê seus gastos '
+            'também na moeda local, seja no Brasil ou no exterior.',
             style: TextStyle(fontSize: 14, height: 1.6, color: kTextDark),
           ),
           const SizedBox(height: 20),
