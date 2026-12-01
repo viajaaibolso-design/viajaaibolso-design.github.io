@@ -58,7 +58,15 @@ class _CadastroScreenState extends State<CadastroScreen> {
       _mostrarErro('Preencha todos os campos');
       return;
     }
-    if (_senhaCtrl.text != _confirmarSenhaCtrl.text) {
+    final senha = _senhaCtrl.text;
+    final temLetra = RegExp(r'[A-Za-z]').hasMatch(senha);
+    final temNumero = RegExp(r'[0-9]').hasMatch(senha);
+    if (senha.length < 8 || !temLetra || !temNumero) {
+      _mostrarErro(
+          'A senha precisa ter pelo menos 8 caracteres, com letras e números');
+      return;
+    }
+    if (senha != _confirmarSenhaCtrl.text) {
       _mostrarErro('As senhas não coincidem');
       return;
     }
@@ -151,6 +159,8 @@ class _CadastroScreenState extends State<CadastroScreen> {
                 obscureText: !_verSenha,
                 decoration: InputDecoration(
                   labelText: 'Senha',
+                  helperText: 'Mínimo de 8 caracteres, com letras e números',
+                  helperMaxLines: 2,
                   prefixIcon: const Icon(Icons.lock_outline),
                   suffixIcon: IconButton(
                     icon: Icon(
