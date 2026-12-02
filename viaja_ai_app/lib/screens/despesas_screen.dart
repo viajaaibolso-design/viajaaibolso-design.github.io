@@ -199,9 +199,32 @@ class _DespesasScreenState extends State<DespesasScreen> {
             orElse: () => _categorias.first)
         : (_categorias.isNotEmpty ? _categorias.first : null);
     String formaPagamento = despesa?.formaPagamento ?? 'Cartão de crédito';
+
+    // A despesa precisa estar dentro do período da viagem selecionada —
+    // isso é imposto limitando o próprio seletor de data abaixo a esse
+    // intervalo (firstDate/lastDate), em vez de só validar depois.
+    final viagemAtual = _viagemSelecionada!;
+    final DateTime limiteInicioViagem =
+        DateTime.tryParse(viagemAtual.dataInicio) ?? DateTime(2020);
+    DateTime limiteFimViagem =
+        DateTime.tryParse(viagemAtual.dataFim) ?? DateTime(2030);
+    // Protege o showDatePicker (que exige firstDate <= lastDate) contra
+    // uma viagem com dado inconsistente (data_fim antes de data_inicio).
+    if (limiteFimViagem.isBefore(limiteInicioViagem)) {
+      limiteFimViagem = limiteInicioViagem;
+    }
+
     DateTime dataSelecionada = despesa?.data != null
         ? DateTime.tryParse(despesa!.data) ?? DateTime.now()
         : DateTime.now();
+    // Garante que a data inicial do formulário já caia dentro do período
+    // da viagem (ex.: ao criar uma despesa nova numa viagem que já
+    // terminou ou que ainda não começou, "hoje" ficaria fora do range).
+    if (dataSelecionada.isBefore(limiteInicioViagem)) {
+      dataSelecionada = limiteInicioViagem;
+    } else if (dataSelecionada.isAfter(limiteFimViagem)) {
+      dataSelecionada = limiteFimViagem;
+    }
 
     // RF22 — comprovante anexado à despesa (simples foto opcional, sem
     // leitura automática por IA — o usuário só guarda a imagem da nota).
@@ -312,8 +335,8 @@ class _DespesasScreenState extends State<DespesasScreen> {
                           final data = await showDatePicker(
                             context: ctx,
                             initialDate: dataSelecionada,
-                            firstDate: DateTime(2020),
-                            lastDate: DateTime(2030),
+                            firstDate: limiteInicioViagem,
+                            lastDate: limiteFimViagem,
                             builder: (ctx, child) => Theme(
                               data: Theme.of(ctx).copyWith(
                                 colorScheme: const ColorScheme.light(

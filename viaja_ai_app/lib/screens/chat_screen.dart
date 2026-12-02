@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../constants.dart';
 import '../models/mensagem_chat.dart';
@@ -244,6 +245,30 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
             );
             if (data == null) return;
+            // Mesmo aviso não bloqueante da tela de cadastro de viagem:
+            // uma data de planejamento no passado é incomum, mas pode ser
+            // intencional (ex.: registrar/testar um roteiro retroativo).
+            final hoje = DateTime.now();
+            final hojeSemHora = DateTime(hoje.year, hoje.month, hoje.day);
+            if (data.isBefore(hojeSemHora)) {
+              await showDialog<void>(
+                context: ctx,
+                builder: (dialogCtx) => AlertDialog(
+                  title: const Text('Data no passado'),
+                  content: Text(
+                    'A data selecionada (${data.day.toString().padLeft(2, '0')}/'
+                    '${data.month.toString().padLeft(2, '0')}/${data.year}) já '
+                    'passou. Você pode continuar normalmente se for esse o caso.',
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(dialogCtx),
+                      child: const Text('Entendi'),
+                    ),
+                  ],
+                ),
+              );
+            }
             setStateModal(() {
               if (inicio) {
                 dataInicio = data;
@@ -329,7 +354,11 @@ class _ChatScreenState extends State<ChatScreen> {
                   const SizedBox(height: 12),
                   TextField(
                     controller: orcamentoCtrl,
-                    keyboardType: TextInputType.number,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.deny(RegExp(r'-')),
+                    ],
                     decoration: InputDecoration(
                       labelText: 'Orçamento aproximado (opcional)',
                       border: OutlineInputBorder(

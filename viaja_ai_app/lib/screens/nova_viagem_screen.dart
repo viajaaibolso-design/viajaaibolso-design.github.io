@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 import '../constants.dart';
@@ -89,6 +90,30 @@ class _NovaViagemScreenState extends State<NovaViagemScreen> {
       ),
     );
     if (data != null) {
+      // Uma viagem com data no passado é uma situação válida (ex.: o
+      // usuário está cadastrando uma viagem que já aconteceu, só para
+      // controle dos gastos), mas é incomum o suficiente pra merecer um
+      // aviso — sem bloquear o usuário de continuar.
+      final hoje = DateTime.now();
+      final hojeSemHora = DateTime(hoje.year, hoje.month, hoje.day);
+      if (data.isBefore(hojeSemHora) && mounted) {
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Data no passado'),
+            content: Text(
+              'A data selecionada (${_formatarData(data)}) já passou. '
+              'Você pode continuar normalmente se for esse o caso.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Entendi'),
+              ),
+            ],
+          ),
+        );
+      }
       setState(() {
         if (isInicio) {
           _dataInicio = data;
@@ -115,6 +140,11 @@ class _NovaViagemScreenState extends State<NovaViagemScreen> {
       _mostrarErro('Preencha todos os campos obrigatórios');
       return;
     }
+    final orcamentoInformado = double.tryParse(_orcamentoCtrl.text) ?? 0;
+    if (orcamentoInformado < 0) {
+      _mostrarErro('O orçamento não pode ser negativo');
+      return;
+    }
     setState(() => _loading = true);
     final idUsuario = Supabase.instance.client.auth.currentUser!.id;
 
@@ -139,7 +169,7 @@ class _NovaViagemScreenState extends State<NovaViagemScreen> {
           'foto_url': fotoUrl,
           'data_inicio': _toIso(_dataInicio!),
           'data_fim': _toIso(_dataFim!),
-          'orcamento': double.tryParse(_orcamentoCtrl.text) ?? 0,
+          'orcamento': orcamentoInformado,
           'moeda_local': _moedaLocal,
         });
       } else {
@@ -149,7 +179,7 @@ class _NovaViagemScreenState extends State<NovaViagemScreen> {
           'foto_url': fotoUrl,
           'data_inicio': _toIso(_dataInicio!),
           'data_fim': _toIso(_dataFim!),
-          'orcamento': double.tryParse(_orcamentoCtrl.text) ?? 0,
+          'orcamento': orcamentoInformado,
           'user_id': idUsuario,
           'moeda_local': _moedaLocal,
         });
@@ -371,7 +401,13 @@ class _NovaViagemScreenState extends State<NovaViagemScreen> {
                   flex: 3,
                   child: TextField(
                     controller: _orcamentoCtrl,
-                    keyboardType: TextInputType.number,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    inputFormatters: [
+                      // Bloqueia o sinal de menos direto na digitação —
+                      // orçamento negativo não faz sentido.
+                      FilteringTextInputFormatter.deny(RegExp(r'-')),
+                    ],
                     decoration: InputDecoration(
                       labelText: 'Orçamento previsto (opcional)',
                       hintText: '5.000,00',
