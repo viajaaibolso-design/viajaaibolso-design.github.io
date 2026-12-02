@@ -213,5 +213,63 @@
       "lib/screens/sobre_screen.dart: removida a menção a 'leitura automática de notas fiscais' (funcionalidade removida na v8 e que não será reintroduzida, por decisão do usuário); texto agora cita a nova orientação sobre documentação/vacinas e o armazenamento de comprovantes.",
       "Sem mudança de schema do banco (os 'on delete cascade' necessários já existiam desde migrações anteriores) nem do modelo de IA configurado (GEMINI_MODEL)."
     ]
+  },
+  {
+    "versao": "16",
+    "data": "30/11/2026",
+    "titulo": "Correção dos defeitos DEF-01 a DEF-06 encontrados no Documento de Testes Manuais",
+    "resumo": "Com o Documento de Testes Manuais da disciplina de Engenharia de Requisitos, Teste e Qualidade de Software executado contra o app publicado, seis defeitos foram encontrados e corrigidos no mesmo dia. DEF-01: a tabela categorias não tinha restrição unique no nome, então o \"on conflict do nothing\" usado para evitar duplicidade não tinha efeito de verdade — categorias duplicadas ficavam com ícone desatualizado (aparecendo como ícone genérico no formulário); foi adicionada a restrição unique(nome) e um upsert idempotente, tanto no schema quanto numa migração que corrige os dados já existentes em produção (essa migração teve que ser ajustada no dia seguinte: a função min() do Postgres não existe para uuid, só descoberto ao rodar de verdade no SQL Editor do Supabase). DEF-02: o dashboard somava despesas de TODAS as viagens do usuário (gasto de hoje, maior gasto, últimas despesas) em vez de só da viagem ativa, rotulando esse total com a moeda da viagem ativa como se fosse tudo na mesma moeda. DEF-03: a exportação de CSV só trocava espaços no nome da viagem, sem remover acentuação, e o Supabase Storage rejeitava a chave do arquivo com erro \"InvalidKey\". DEF-04: ações de salvar/remover despesa e remover viagem não tratavam exceções nem garantiam o recarregamento da lista — uma falha virava só um erro no console, exigindo reload manual da tela. DEF-05: a entrevista de planejamento do Agente de vIAgens pré-preenchia destino e datas com os dados da viagem ATIVA, não da viagem nova que o usuário queria planejar, podendo gerar um roteiro para o destino errado se o usuário não apagasse o texto. DEF-06: o limite de tokens de saída da Edge Function chat-ia no modo roteiro não era suficiente para todas as seções do roteiro, cortando a resposta no meio sem aviso.",
+    "mudancas": [
+      "supabase/schema.sql e migracao_v6.sql: unique(nome) em categorias + upsert idempotente (DEF-01); função de migração corrigida no dia seguinte para usar min(id::text)::uuid, já que min(uuid) não existe no Postgres.",
+      "lib/services/dashboard_service.dart: getDashboard() resolve a viagem ativa antes de buscar despesas e filtra todas as consultas por viagem_id (DEF-02).",
+      "lib/utils/exportacao.dart: nova função sanitizarNomeArquivo() remove acentos e caracteres inseguros do nome do arquivo CSV (DEF-03).",
+      "Ações de salvar/remover despesa e remover viagem envolvidas em try/catch/finally, com SnackBar de erro e recarga garantida da lista (DEF-04).",
+      "Campos de destino e data da entrevista do Agente de vIAgens deixam de ser pré-preenchidos com os dados da viagem ativa (DEF-05).",
+      "Edge Function chat-ia: maxOutputTokens aumentado (4096 no modo roteiro, 1536 no chat) e aviso explícito ao usuário quando o Gemini ainda assim sinalizar truncamento (finishReason MAX_TOKENS) (DEF-06).",
+      "Documento_Testes_Manuais_ViajAi_Bolso.docx e o Descritivo do Ambiente de Nuvem (com o diagrama de implantação em nuvem do projeto) passam a fazer parte da pasta documentacao/."
+    ]
+  },
+  {
+    "versao": "17",
+    "data": "01/12/2026",
+    "titulo": "Regra de senha mais forte no cadastro e atualização dos textos de Sobre/Termos de Uso",
+    "resumo": "Acompanhando uma mudança feita no painel do Supabase (Authentication > Email) — o mínimo de senha subiu de 6 para 8 caracteres e passou a exigir letras e números — o formulário de cadastro passou a mostrar essa regra como texto de ajuda abaixo do campo Senha e a validá-la no próprio app antes de chamar a API, em vez de o usuário só descobrir pelo erro genérico devolvido pelo servidor. Também foram atualizados, com texto fornecido pelo usuário, o parágrafo de descrição da tela \"Sobre o app\" (cobrindo orçamento, categorias de despesa, acompanhamento de gastos, Agente de vIAgens e conversão de câmbio) e os Termos de Uso e Política de Privacidade, reescritos em 11 seções, incluindo o nome da API de câmbio usada no app (ExchangeRate-API, open.er-api.com) na seção sobre compartilhamento de dados.",
+    "mudancas": [
+      "Tela de cadastro: validação local da regra de senha (mín. 8 caracteres, letras e números) com texto de ajuda visível abaixo do campo.",
+      "lib/screens/sobre_screen.dart: novo texto de descrição do app.",
+      "lib/screens/termos_screen.dart: Termos de Uso e Política de Privacidade reescritos (11 seções)."
+    ]
+  },
+  {
+    "versao": "18",
+    "data": "01/12/2026",
+    "titulo": "Resiliência do Agente de vIAgens contra sobrecarga e aposentadoria de modelos do Gemini (DEF-07, DEF-09, DEF-10)",
+    "resumo": "Usuários reportaram erro 502 ao usar o Agente de vIAgens. Os logs da Edge Function no Supabase mostraram a causa raiz (DEF-07): a API do Gemini vinha respondendo 503 \"high demand\" para o modelo gemini-3.5-flash, por ser um modelo recém-lançado, e a função chat-ia tratava qualquer erro do Gemini como falha definitiva, repassando 502 direto sem nenhuma nova tentativa. Foi adicionada uma camada de resiliência: até 2 tentativas no modelo principal para erros transitórios (503/429), e, se continuar indisponível, uma tentativa num modelo de fallback mais estabelecido, com timeout de 20s por tentativa. Dias depois, o Google aposentou os dois modelos configurados — o principal parou de responder (timeout) e o fallback passou a devolver 404 \"model is no longer available\", de novo confirmado nos logs da Edge Function (DEF-09); os modelos padrão foram atualizados (gemini-3.8-flash principal, gemini-3.6-flash fallback) e a lógica de resiliência corrigida para que um erro não-transitório (como um 404 de modelo aposentado) também avance para o próximo modelo em vez de desistir na hora. Por fim, no modo \"roteiro\" (resposta mais longa e pesada) os dois modelos configurados chegaram a devolver 503 na mesma requisição — o pico de demanda do Gemini não é exclusivo de um modelo (DEF-10): o fallback ganhou retry próprio (2 tentativas, como o principal, dobrando a chance de pegar uma janela sem sobrecarga), o timeout por tentativa no servidor caiu de 20s para 15s para abrir espaço pra esse retry extra, e os timeouts do app Flutter foram ajustados proporcionalmente (chat 45s→65s, roteiro 60s→75s) para comportar até 4 tentativas no servidor antes de desistir.",
+    "mudancas": [
+      "supabase/functions/chat-ia/index.ts: gerarConteudoComResiliencia() com retry no modelo principal + fallback configurável via secret GEMINI_MODEL_FALLBACK (DEF-07); modelos padrão atualizados para gemini-3.8-flash / gemini-3.6-flash, com erro não-transitório avançando para o próximo modelo em vez de desistir (DEF-09); fallback também com 2 tentativas, GEMINI_TIMEOUT_MS de 20s para 15s (DEF-10).",
+      "lib/services/chat_service.dart: timeout de enviarMensagem() 45s → 65s e de planejarViagem() 60s → 75s (DEF-10)."
+    ]
+  },
+  {
+    "versao": "19",
+    "data": "01/12/2026",
+    "titulo": "Correção de build quebrado no dashboard, consolidação de consultas em RPC e nome da viagem nas últimas despesas (DEF-08)",
+    "resumo": "Um erro de tipo no Future.wait (misturando o retorno de uma closure local com o de uma consulta do Supabase sem tipo explícito) quebrava silenciosamente o build Flutter Web no GitHub Actions desde o commit que paralelizou as consultas do dashboard — como o deploy do GitHub Pages só roda depois do build, nenhum commit seguinte, incluindo a própria correção dos ícones de categoria, chegou a ir ao ar até essa correção. Separadamente, para reduzir a lentidão percebida do dashboard — o banco do Supabase fica hospedado nos EUA (East US/Virginia), então cada consulta HTTP separada custa caro em latência para quem acessa do Brasil — as 5 consultas feitas por getDashboard() (perfil, viagens, gasto de hoje, maior gasto, últimas despesas) foram consolidadas em 2 chamadas RPC a funções Postgres novas (dashboard_fase1/dashboard_fase2), que fazem a agregação dentro do próprio banco; testadas diretamente no SQL Editor do Supabase contra dados reais antes do deploy, mantendo exatamente o mesmo formato de resposta que a tela já esperava (DEF-08). Por fim, como quem tem mais de uma viagem cadastrada não tinha como saber, só olhando a lista \"Últimas despesas\", a qual viagem aquelas despesas pertenciam, o nome da viagem ativa passou a aparecer como subtítulo dessa seção.",
+    "mudancas": [
+      "lib/services/dashboard_service.dart: função de busca de viagens com tipo de retorno explícito, corrigindo a inferência do Future.wait que quebrava o build web.",
+      "supabase/migracao_v7.sql: funções Postgres dashboard_fase1/dashboard_fase2, reduzindo getDashboard() de 5 para 2 chamadas de rede (DEF-08).",
+      "lib/screens/dashboard_screen.dart: nome da viagem ativa como subtítulo de \"Últimas despesas\"."
+    ]
+  },
+  {
+    "versao": "20",
+    "data": "02/12/2026",
+    "titulo": "Alerta de data no passado, restrição do período das despesas e bloqueio de orçamento negativo",
+    "resumo": "A pedido do usuário, três validações foram adicionadas envolvendo datas e orçamento. Primeiro, selecionar uma data no passado (no cadastro de viagem e na entrevista de planejamento do Agente de vIAgens) agora mostra um alerta avisando, mas continua permitindo salvar — útil para quem está cadastrando uma viagem que já aconteceu. Segundo, a data de uma despesa passou a ser restrita ao período da própria viagem selecionada (data_inicio a data_fim): o seletor de data limita as opções a esse intervalo, em vez de aceitar qualquer data entre 2020 e 2030 como antes. Terceiro, o campo de orçamento (tanto no cadastro de viagem quanto na entrevista de planejamento) passou a bloquear a digitação do sinal de menos, impedindo valores negativos, com uma validação extra no cadastro de viagem antes de salvar.",
+    "mudancas": [
+      "lib/screens/nova_viagem_screen.dart: alerta não-bloqueante ao selecionar data no passado; validação de orçamento negativo antes de salvar; campo de orçamento com teclado decimal e bloqueio do sinal de menos.",
+      "lib/screens/despesas_screen.dart: seletor de data da despesa limitado ao período (data_inicio/data_fim) da viagem selecionada.",
+      "lib/screens/chat_screen.dart: mesmo alerta de data no passado e mesmo bloqueio de orçamento negativo aplicados à entrevista de planejamento do Agente de vIAgens, para manter a regra consistente em todo o app."
+    ]
   }
 ]

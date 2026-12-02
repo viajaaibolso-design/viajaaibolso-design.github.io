@@ -380,8 +380,8 @@ make_table(
     [
         ["ChatService.obterOuCriarConversa()", "tabela conversas", "Recupera a conversa mais recente do usuário ou cria uma nova"],
         ["ChatService.listarMensagens(...)", "tabela mensagens", "Carrega o histórico salvo ao abrir a tela"],
-        ["ChatService.enviarMensagem(...)", "tabela mensagens + Edge Function chat-ia (modo chat)", "Salva a pergunta, aciona a Edge Function com o histórico e o contexto da viagem ativa, e salva a resposta. Timeout de 45s (v14)."],
-        ["ChatService.planejarViagem(...) (v9)", "tabela mensagens + Edge Function chat-ia (modo roteiro)", "Salva o resumo da entrevista de planejamento como pergunta, aciona a Edge Function pedindo um roteiro, e salva a resposta. Timeout de 60s (v14)."],
+        ["ChatService.enviarMensagem(...)", "tabela mensagens + Edge Function chat-ia (modo chat)", "Salva a pergunta, aciona a Edge Function com o histórico e o contexto da viagem ativa, e salva a resposta. Timeout de 65s (DEF-10, v18)."],
+        ["ChatService.planejarViagem(...) (v9)", "tabela mensagens + Edge Function chat-ia (modo roteiro)", "Salva o resumo da entrevista de planejamento como pergunta, aciona a Edge Function pedindo um roteiro, e salva a resposta. Timeout de 75s (DEF-10, v18)."],
         ["Edge Function chat-ia (Deno)", "API do Gemini (Google AI Studio)", "Único ponto do sistema que guarda a chave da API; monta o prompt (modo chat ou roteiro) e devolve a resposta gerada"],
         ["AuthService.excluirConta(...) (v15)", "Edge Function excluir-conta (Deno)", "Apaga os arquivos do usuário no Storage e o usuário em auth.users com a service role key (cascade apaga profiles/viagens/despesas/conversas/mensagens)"],
     ],
@@ -442,7 +442,9 @@ screens = [
      "progresso do orçamento), com opções de editar e excluir cada viagem, marcar/desmarcar como "
      "viagem ativa do dashboard (ícone de estrela, RF14, v4), e botão para cadastrar uma nova."),
     ("NovaViagemScreen", "Formulário de criação/edição de viagem: foto (câmera/galeria), nome, "
-     "destino, datas de início e fim, orçamento e moeda local do destino (RF52, v4)."),
+     "destino, datas de início e fim, orçamento e moeda local do destino (RF52, v4). Selecionar "
+     "uma data no passado mostra um alerta não-bloqueante, e o campo de orçamento bloqueia "
+     "valores negativos (v20)."),
     ("DespesasScreen", "Seleciona uma viagem e lista suas despesas, com filtro por categoria. O "
      "cadastro de despesa (painel deslizante) é sempre preenchido manualmente, com um anexo de foto do "
      "comprovante simples e opcional (RF22, v4/v8) — sem nenhuma leitura automática por IA; a leitura "
@@ -472,8 +474,11 @@ screens = [
      "passagem/hospedagem/restaurante — e dicas de estrada, se o meio de transporte for carro. Balões "
      "de mensagem (usuário à direita, agente à esquerda), indicador de \"digitando...\" enquanto "
      "aguarda a resposta, e histórico persistido no banco (recarregado toda vez que a tela é aberta). "
-     "Ainda não é o Agente de vIAgens completo (RF33–RF47) — documentação/vistos/vacinas e integração "
-     "com APIs reais de passagem/hospedagem seguem fora do escopo (ver seção 6)."),
+     "Desde a v15, a resposta do modo roteiro também inclui uma orientação geral sobre documentação "
+     "e vacinas para o destino. A entrevista de planejamento usa o mesmo alerta de data no passado "
+     "e o mesmo bloqueio de orçamento negativo do cadastro de viagem (v20). Ainda não é o Agente "
+     "de vIAgens completo (RF33–RF47) — integração com APIs reais de passagem/hospedagem e "
+     "exigências oficiais de visto/vacina em tempo real seguem fora do escopo (ver seção 6)."),
 ]
 
 for name, desc in screens:
@@ -588,17 +593,41 @@ bullets([
     "e o usuário em auth.users — as tabelas profiles/viagens/despesas/conversas/mensagens já tinham "
     "\"on delete cascade\" para auth.users (schema.sql), então o resto dos dados é removido "
     "automaticamente pelo próprio banco — ver seção 7, versão 15.",
+    "<b>Resolvido na v16:</b> execução do Documento de Testes Manuais da disciplina de Engenharia de "
+    "Requisitos, Teste e Qualidade de Software contra o app publicado, com a correção no mesmo dia dos "
+    "seis defeitos encontrados (DEF-01 a DEF-06): duplicidade de categorias sem restrição unique no "
+    "banco, dashboard somando despesas de todas as viagens em vez de só a ativa, exportação de CSV "
+    "rejeitada pelo Storage por causa de acentuação no nome do arquivo, ações de despesa/viagem sem "
+    "tratamento de exceção, entrevista do Agente de vIAgens pré-preenchida com os dados da viagem "
+    "errada, e resposta do modo roteiro cortada no meio por limite de tokens — ver seção 7, versão 16.",
+    "<b>Resolvido na v17:</b> regra de senha (mín. 8 caracteres, letras e números) validada no próprio "
+    "app no cadastro, acompanhando a mesma exigência já configurada no Supabase Auth, além da "
+    "atualização dos textos da tela Sobre o app e dos Termos de Uso e Política de Privacidade — ver "
+    "seção 7, versão 17.",
+    "<b>Resolvido na v18:</b> resiliência do Agente de vIAgens contra erros reais observados em "
+    "produção nos modelos do Gemini (DEF-07, DEF-09, DEF-10) — retry automático, modelo de fallback "
+    "configurável e timeouts ajustados tanto na Edge Function quanto no app, depois de três incidentes "
+    "distintos confirmados nos logs do Supabase: sobrecarga (503) do modelo recém-lançado, "
+    "aposentadoria de modelos pelo Google, e sobrecarga simultânea do modelo principal e do fallback "
+    "no modo roteiro — ver seção 7, versão 18.",
+    "<b>Resolvido na v19:</b> correção de um erro de tipo que quebrava silenciosamente o build Flutter "
+    "Web (nenhum commit chegava a ir ao ar), consolidação das 5 consultas do dashboard em 2 chamadas "
+    "RPC para reduzir a latência de acessar o Supabase (hospedado nos EUA) a partir do Brasil (DEF-08), "
+    "e exibição do nome da viagem ativa na seção de últimas despesas — ver seção 7, versão 19.",
+    "<b>Resolvido na v20:</b> alerta não-bloqueante ao selecionar uma data no passado, restrição da "
+    "data de uma despesa ao período da própria viagem, e bloqueio de valores negativos no campo de "
+    "orçamento (cadastro de viagem e entrevista do Agente de vIAgens) — ver seção 7, versão 20.",
     "<b>Pendente do lado do usuário:</b> o assistente de IA (v5) só funciona de verdade depois que a "
     "Edge Function chat-ia for publicada no Supabase e o secret GEMINI_API_KEY estiver configurado com "
     "uma chave criada em aistudio.google.com — sem isso, a tela abre normalmente, mas a IA não "
     "responde. As Edge Functions extrair-nota e extrair-nota-qrcode (v6/v7), da função de leitura de "
     "nota fiscal removida na v8, deixaram de ser chamadas pelo app, mas continuam publicadas no painel "
     "do Supabase até serem excluídas manualmente por ali, se o usuário quiser liberar esse espaço.",
-    "<b>Parcialmente testado:</b> o app já foi executado de verdade pela primeira vez fora deste ambiente — "
-    "cadastro de usuário funcionou e o e-mail de confirmação do Supabase chegou normalmente. Login, "
-    "upload de foto, CRUD completo de viagens/despesas, as novidades da v4 (câmbio, viagem ativa, "
-    "comprovante, exportação), o assistente de IA (v5) e o modo roteiro do Agente de vIAgens (v9) ainda "
-    "não foram confirmados em uso real.",
+    "<b>Testado manualmente:</b> o Documento de Testes Manuais da disciplina de Engenharia de "
+    "Requisitos, Teste e Qualidade de Software foi executado contra o app publicado, cobrindo cadastro, "
+    "login, CRUD de viagens/despesas, dashboard, exportação e o Agente de vIAgens, e encontrou dez "
+    "defeitos (DEF-01 a DEF-10), todos corrigidos (seção 7, versões 16, 18 e 19). Não há, até o "
+    "momento, testes automatizados (unitários/widget) no projeto — a validação segue sendo manual.",
     "Por padrão, o Supabase exige confirmação de e-mail para novas contas — vale revisar essa "
     "configuração no painel do projeto (Authentication) para decidir se isso é desejável na demonstração.",
     "Tratamento de erros de rede ainda é genérico (mensagem fixa) na maior parte das telas, sem "
