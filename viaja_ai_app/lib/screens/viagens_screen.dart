@@ -18,7 +18,13 @@ class _ViagensScreenState extends State<ViagensScreen> {
   List<Viagem> _viagens = [];
   bool _loading = true;
   bool _premium = false;
-  late final String _idUsuario;
+  // v9: era "late final" -- quebrava com LateInitializationError na
+  // segunda vez que _carregar() rodava (ex.: depois de cadastrar ou
+  // editar uma viagem), porque esse campo só podia ser atribuído uma
+  // vez. Esse erro acontecia ANTES do try/catch de _carregar(), então
+  // não era capturado -- a tela ficava carregando pra sempre, dando a
+  // impressão de que a viagem não tinha sido salva.
+  late String _idUsuario;
   String? _viagemAtivaId;
 
   // Filtro por ano (v9): evita uma lista gigante com viagens de todos os
@@ -26,6 +32,13 @@ class _ViagensScreenState extends State<ViagensScreen> {
   // atual) no primeiro carregamento — um refresh/edição não deve
   // resetar o filtro que a pessoa escolheu.
   int? _anoFiltro;
+
+  // v9: guarda o motivo quando _carregar() falha (ex.: erro 500 do
+  // banco), pra tela conseguir distinguir "erro ao carregar" de
+  // "nenhuma viagem cadastrada" -- antes os dois casos pareciam
+  // idênticos (lista vazia), escondendo problemas reais do banco atrás
+  // da mesma mensagem de "nenhuma viagem".
+  String? _erroCarregar;
 
   @override
   void initState() {
@@ -44,10 +57,14 @@ class _ViagensScreenState extends State<ViagensScreen> {
         _viagemAtivaId = perfil.viagemAtivaId;
         _premium = perfil.premium;
         _anoFiltro ??= DateTime.now().year;
+        _erroCarregar = null;
         _loading = false;
       });
-    } catch (_) {
-      setState(() => _loading = false);
+    } catch (e) {
+      setState(() {
+        _erroCarregar = e.toString().replaceFirst('Exception: ', '');
+        _loading = false;
+      });
     }
   }
 
@@ -300,7 +317,38 @@ class _ViagensScreenState extends State<ViagensScreen> {
       body: _loading
           ? const Center(
               child: CircularProgressIndicator(color: kPrimaryColor))
-          : _viagens.isEmpty
+          // v9: diferencia "deu erro ao carregar" de "não tem viagem"
+          // -- antes os dois casos mostravam exatamente a mesma tela,
+          // escondendo problemas reais do banco (ex.: RLS quebrada)
+          // atrás de uma mensagem de lista vazia.
+          : _erroCarregar != null
+              ? Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.error_outline,
+                          size: 60, color: kAlertRust),
+                      const SizedBox(height: 12),
+                      const Text('Não foi possível carregar suas viagens',
+                          style: TextStyle(color: kTextGrey)),
+                      const SizedBox(height: 4),
+                      Padding(
+                        padding:
+                            const EdgeInsets.symmetric(horizontal: 32),
+                        child: Text(_erroCarregar!,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                                color: kTextGrey, fontSize: 12)),
+                      ),
+                      const SizedBox(height: 16),
+                      ElevatedButton(
+                        onPressed: _carregar,
+                        child: const Text('Tentar novamente'),
+                      ),
+                    ],
+                  ),
+                )
+              : _viagens.isEmpty
               ? const Center(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
