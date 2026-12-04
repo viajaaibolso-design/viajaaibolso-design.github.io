@@ -8,6 +8,7 @@ import '../models/viagem.dart';
 import '../services/viagem_service.dart';
 import '../services/storage_service.dart';
 import '../utils/moedas.dart';
+import '../utils/moeda_formatter.dart';
 
 class NovaViagemScreen extends StatefulWidget {
   final Viagem? viagem;
@@ -41,7 +42,7 @@ class _NovaViagemScreenState extends State<NovaViagemScreen> {
     if (_editando) {
       _nomeCtrl.text = widget.viagem!.nome;
       _destinoCtrl.text = widget.viagem!.destino;
-      _orcamentoCtrl.text = widget.viagem!.orcamento.toStringAsFixed(2);
+      _orcamentoCtrl.text = doubleParaMoedaMascarada(widget.viagem!.orcamento);
       _dataInicio = DateTime.tryParse(widget.viagem!.dataInicio);
       _dataFim = DateTime.tryParse(widget.viagem!.dataFim);
       _fotoUrlExistente = widget.viagem!.fotoUrl;
@@ -140,7 +141,7 @@ class _NovaViagemScreenState extends State<NovaViagemScreen> {
       _mostrarErro('Preencha todos os campos obrigatórios');
       return;
     }
-    final orcamentoInformado = double.tryParse(_orcamentoCtrl.text) ?? 0;
+    final orcamentoInformado = moedaParaDouble(_orcamentoCtrl.text);
     if (orcamentoInformado < 0) {
       _mostrarErro('O orçamento não pode ser negativo');
       return;
@@ -196,7 +197,11 @@ class _NovaViagemScreenState extends State<NovaViagemScreen> {
         setState(() => _loading = false);
         return;
       }
-      if (mounted) Navigator.pop(context);
+      // Devolve a data de início salva pra quem chamou esta tela (a lista
+      // de viagens) poder ajustar o filtro por ano e garantir que a
+      // viagem recém-criada/editada fique visível na hora, mesmo que o
+      // filtro estivesse em outro ano -- ver viagens_screen.dart.
+      if (mounted) Navigator.pop(context, _toIso(_dataInicio!));
     } catch (e) {
       _mostrarErro(
           'Erro ao salvar viagem: ${e.toString().replaceFirst('Exception: ', '')}');
@@ -414,16 +419,16 @@ class _NovaViagemScreenState extends State<NovaViagemScreen> {
                   flex: 3,
                   child: TextField(
                     controller: _orcamentoCtrl,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    inputFormatters: [
-                      // Bloqueia o sinal de menos direto na digitação —
-                      // orçamento negativo não faz sentido.
-                      FilteringTextInputFormatter.deny(RegExp(r'-')),
-                    ],
+                    keyboardType: TextInputType.number,
+                    // Máscara monetária (v9): já formata com separador de
+                    // milhar e vírgula decimal enquanto digita, então não
+                    // tem mais como digitar um valor negativo ou num
+                    // formato que double.tryParse não entendesse.
+                    inputFormatters: [MoedaInputFormatter()],
                     decoration: InputDecoration(
                       labelText: 'Orçamento previsto (opcional)',
-                      hintText: '5.000,00',
+                      prefixText: '${simboloMoeda(_moedaLocal)} ',
+                      hintText: '0,00',
                       border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12)),
                     ),

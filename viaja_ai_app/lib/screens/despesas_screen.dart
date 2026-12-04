@@ -10,6 +10,7 @@ import '../models/viagem.dart';
 import '../services/viagem_service.dart';
 import '../services/storage_service.dart';
 import '../utils/moedas.dart';
+import '../utils/moeda_formatter.dart';
 import '../utils/exportacao.dart';
 
 class DespesasScreen extends StatefulWidget {
@@ -265,8 +266,8 @@ class _DespesasScreenState extends State<DespesasScreen> {
 
   Future<void> _abrirFormulario({Despesa? despesa}) async {
     final descricaoCtrl = TextEditingController(text: despesa?.descricao ?? '');
-    final valorCtrl =
-        TextEditingController(text: despesa?.valor.toStringAsFixed(2) ?? '');
+    final valorCtrl = TextEditingController(
+        text: despesa != null ? doubleParaMoedaMascarada(despesa.valor) : '');
     Categoria? categoriaSelecionada = despesa != null
         ? _categorias.firstWhere((c) => c.idCategoria == despesa.idCategoria,
             orElse: () => _categorias.first)
@@ -394,8 +395,14 @@ class _DespesasScreenState extends State<DespesasScreen> {
                       child: TextField(
                         controller: valorCtrl,
                         keyboardType: TextInputType.number,
+                        // Máscara monetária (v9): mesmo padrão usado no
+                        // orçamento da viagem (nova_viagem_screen.dart) --
+                        // evita o valor "sumir" como R\$ 0,00 quando
+                        // alguém digita com vírgula decimal.
+                        inputFormatters: [MoedaInputFormatter()],
                         decoration: InputDecoration(
                           labelText: 'Valor ($_moedaAtual)',
+                          prefixText: '${simboloMoeda(_moedaAtual)} ',
                           border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12)),
                         ),
@@ -591,7 +598,7 @@ class _DespesasScreenState extends State<DespesasScreen> {
                           await DespesaService().atualizar({
                             'id_despesa': despesa.idDespesa,
                             'descricao': descricaoCtrl.text.trim(),
-                            'valor': double.tryParse(valorCtrl.text) ?? 0,
+                            'valor': moedaParaDouble(valorCtrl.text),
                             'data': dataStr,
                             'forma_pagamento': formaPagamento,
                             'categoria_id': categoriaSelecionada!.idCategoria,
@@ -600,7 +607,7 @@ class _DespesasScreenState extends State<DespesasScreen> {
                         } else {
                           await DespesaService().cadastrar({
                             'descricao': descricaoCtrl.text.trim(),
-                            'valor': double.tryParse(valorCtrl.text) ?? 0,
+                            'valor': moedaParaDouble(valorCtrl.text),
                             'data': dataStr,
                             'forma_pagamento': formaPagamento,
                             'viagem_id': _viagemSelecionada!.idViagem,

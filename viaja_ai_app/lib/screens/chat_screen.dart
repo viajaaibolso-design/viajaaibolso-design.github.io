@@ -5,6 +5,7 @@ import '../constants.dart';
 import '../models/mensagem_chat.dart';
 import '../services/chat_service.dart';
 import '../services/viagem_service.dart';
+import '../utils/moeda_formatter.dart';
 
 /// Tela do Agente de vIAgens (RF33–RF47) — chat sobre a viagem ativa
 /// (orçamento, gastos, dicas de economia) e, desde a v9, um modo de
@@ -226,9 +227,10 @@ class _ChatScreenState extends State<ChatScreen> {
   /// destino/data do roteiro gerado.
   Future<void> _abrirPlanejamento() async {
     final destinoCtrl = TextEditingController();
+    final orcamentoNum = _contextoViagem?['orcamento'];
     final orcamentoCtrl = TextEditingController(
-        text: _contextoViagem?['orcamento'] != null
-            ? _contextoViagem!['orcamento'].toString()
+        text: orcamentoNum is num
+            ? doubleParaMoedaMascarada(orcamentoNum.toDouble())
             : '');
     final preferenciasCtrl = TextEditingController();
     DateTime? dataInicio;
@@ -365,13 +367,15 @@ class _ChatScreenState extends State<ChatScreen> {
                   const SizedBox(height: 12),
                   TextField(
                     controller: orcamentoCtrl,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    inputFormatters: [
-                      FilteringTextInputFormatter.deny(RegExp(r'-')),
-                    ],
+                    keyboardType: TextInputType.number,
+                    // Máscara monetária (v9): mesmo padrão dos campos de
+                    // orçamento/despesa -- aqui ainda não se sabe a moeda
+                    // da viagem (é só a entrevista inicial), então o
+                    // prefixo fica fixo em R\$.
+                    inputFormatters: [MoedaInputFormatter()],
                     decoration: InputDecoration(
                       labelText: 'Orçamento aproximado (opcional)',
+                      prefixText: 'R\$ ',
                       border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12)),
                     ),

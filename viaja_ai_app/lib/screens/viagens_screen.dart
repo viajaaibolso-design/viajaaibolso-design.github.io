@@ -463,12 +463,27 @@ class _ViagensScreenState extends State<ViagensScreen> {
                                                   color: kPrimaryColor,
                                                   size: 20),
                                               onPressed: () async {
-                                                await Navigator.push(
-                                                    context,
-                                                    MaterialPageRoute(
-                                                        builder: (_) =>
-                                                            NovaViagemScreen(
-                                                                viagem: v)));
+                                                final dataInicio =
+                                                    await Navigator.push<
+                                                        String?>(
+                                                        context,
+                                                        MaterialPageRoute(
+                                                            builder: (_) =>
+                                                                NovaViagemScreen(
+                                                                    viagem:
+                                                                        v)));
+                                                // DEF (v9): garante que a
+                                                // viagem editada continua
+                                                // visível mesmo se a data
+                                                // tiver mudado de ano e o
+                                                // filtro estiver em outro
+                                                // ano que não o dela.
+                                                final ano = dataInicio != null
+                                                    ? _anoDe(dataInicio)
+                                                    : null;
+                                                if (ano != null) {
+                                                  _anoFiltro = ano;
+                                                }
                                                 _carregar();
                                               },
                                             ),
@@ -521,10 +536,20 @@ class _ViagensScreenState extends State<ViagensScreen> {
                 }),
       floatingActionButton: FloatingActionButton(
         onPressed: () async {
-          await Navigator.push(
+          final dataInicio = await Navigator.push<String?>(
               context,
               MaterialPageRoute(
                   builder: (_) => const NovaViagemScreen()));
+          // DEF (v9): antes, uma viagem recém-cadastrada podia "sumir"
+          // sem explicação se o filtro por ano (v22) estivesse num ano
+          // diferente do da viagem nova -- ela era salva normalmente,
+          // só não aparecia na lista por causa do filtro. Agora o
+          // filtro muda pro ano da viagem recém-criada, garantindo que
+          // ela apareça na hora.
+          final ano = dataInicio != null ? _anoDe(dataInicio) : null;
+          if (ano != null) {
+            _anoFiltro = ano;
+          }
           _carregar();
         },
         backgroundColor: kPrimaryColor,
