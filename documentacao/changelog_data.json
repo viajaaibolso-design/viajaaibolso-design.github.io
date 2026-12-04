@@ -338,5 +338,16 @@
     "mudancas": [
       "lib/screens/despesas_screen.dart: o botao \"Anexar/Trocar\" comprovante agora abre uma escolha (\"Tirar foto\" ou \"Escolher da galeria\") antes de chamar o ImagePicker, usando ImageSource.camera ou ImageSource.gallery conforme a escolha."
     ]
+  },
+  {
+    "versao": "27",
+    "data": "04/12/2026",
+    "titulo": "Exportacao em Excel (.xlsx) para despesas",
+    "resumo": "Investigando um relato de caracteres especiais bugados no CSV exportado, confirmamos ao vivo (criando uma despesa de teste com acentuacao e conferindo os bytes do arquivo salvo) que o CSV em si estava correto, com BOM e UTF-8 intactos. O problema e que o app Google Planilhas no celular nao respeita essa marca ao abrir um .csv local, podendo trocar acentos por simbolos estranhos. Para resolver de vez, a tela de Despesas agora tambem oferece \"Exportar em Excel (.xlsx)\", um formato que guarda o texto em UTF-8 dentro do proprio arquivo, sem depender de nenhuma deteccao de codificacao por quem abre.",
+    "mudancas": [
+      "pubspec.yaml: adiciona a dependencia excel (^4.0.6) para gerar arquivos .xlsx.",
+      "lib/utils/exportacao.dart: nova funcao gerarXlsxDespesas() monta uma planilha Excel com as mesmas colunas do CSV (Data, Descricao, Categoria, Forma de pagamento, Valor) mais a linha de Total.",
+      "lib/screens/despesas_screen.dart: novo metodo _exportarXlsx() e nova opcao \"Exportar em Excel (.xlsx)\" no menu de exportacao, ao lado de CSV e PDF."
+    ]
   }
 ]
