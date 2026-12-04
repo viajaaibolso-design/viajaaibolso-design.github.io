@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../constants.dart';
+import '../services/sessao_service.dart';
 import 'login_screen.dart';
 import 'main_screen.dart';
 
@@ -23,6 +24,12 @@ class _SplashScreenState extends State<SplashScreen> {
     // O Supabase Auth já mantém a sessão salva localmente entre aberturas
     // do app — não precisamos mais checar nada no SharedPreferences.
     final sessao = Supabase.instance.client.auth.currentSession;
+
+    if (sessao != null) {
+      // Não bloqueia a navegação esperando essa chamada — "bate o
+      // ponto" deste aparelho em segundo plano (ver SessaoService).
+      SessaoService().registrarSessaoAtual();
+    }
 
     if (mounted) {
       if (sessao != null) {

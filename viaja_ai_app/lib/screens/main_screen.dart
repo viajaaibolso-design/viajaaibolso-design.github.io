@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import '../constants.dart';
+import '../services/auth_service.dart';
+import '../services/sessao_service.dart';
 import 'dashboard_screen.dart';
 import 'viagens_screen.dart';
 import 'despesas_screen.dart';
 import 'chat_screen.dart';
 import 'perfil_screen.dart';
+import 'login_screen.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -15,6 +18,7 @@ class MainScreen extends StatefulWidget {
 
 class _MainScreenState extends State<MainScreen> {
   int _indiceAtual = 0;
+  bool _sessaoEncerrada = false;
 
   final List<Widget> _telas = [
     const DashboardScreen(),
@@ -23,6 +27,53 @@ class _MainScreenState extends State<MainScreen> {
     const ChatScreen(),
     const PerfilScreen(),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    // Limite de aparelhos simultâneos (v8): enquanto o app estiver
+    // aberto, "bate o ponto" periodicamente; se este aparelho for
+    // derrubado (outro entrou e passou do limite), desloga sozinho.
+    SessaoService.iniciarHeartbeat(_aoPerderSessao);
+  }
+
+  @override
+  void dispose() {
+    SessaoService.pararHeartbeat();
+    super.dispose();
+  }
+
+  Future<void> _aoPerderSessao() async {
+    if (_sessaoEncerrada || !mounted) return;
+    _sessaoEncerrada = true;
+    await AuthService().logoff();
+    if (!mounted) return;
+    // Mostra o aviso ANTES de navegar (e espera o usuário confirmar): um
+    // SnackBar dado logo depois do pushAndRemoveUntil some junto com a
+    // tela antiga assim que a transição termina, e o usuário nunca
+    // chega a ver por que foi desconectado.
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Sessão encerrada'),
+        content: const Text(
+            'Sua sessão foi encerrada porque outro aparelho entrou nesta '
+            'conta e o limite de aparelhos simultâneos foi atingido.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Entendi')),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+      (route) => false,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {

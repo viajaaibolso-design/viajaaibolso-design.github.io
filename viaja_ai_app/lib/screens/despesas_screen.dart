@@ -27,6 +27,7 @@ class _DespesasScreenState extends State<DespesasScreen> {
   String _filtroCategoria = 'Todas';
   bool _loading = true;
   bool _exportando = false;
+  bool _premium = false;
   late final String _idUsuario;
 
   @override
@@ -52,9 +53,26 @@ class _DespesasScreenState extends State<DespesasScreen> {
       if (_viagemSelecionada != null) {
         await _carregarDespesas();
       }
+      _carregarPremium();
     } catch (_) {
       setState(() => _loading = false);
     }
+  }
+
+  // Exportação em PDF (v8) é recurso Premium — carrega o status à parte
+  // pra não atrasar o carregamento normal da tela caso essa consulta
+  // demore ou falhe.
+  Future<void> _carregarPremium() async {
+    try {
+      final perfil = await Supabase.instance.client
+          .from('profiles')
+          .select('premium')
+          .eq('id', _idUsuario)
+          .maybeSingle();
+      if (mounted) {
+        setState(() => _premium = (perfil?['premium'] as bool?) ?? false);
+      }
+    } catch (_) {}
   }
 
   Future<void> _carregarDespesas() async {
@@ -136,6 +154,61 @@ class _DespesasScreenState extends State<DespesasScreen> {
             backgroundColor: Colors.red));
       }
     }
+  }
+
+  Future<void> _exportarPdf() async {
+    if (!_premium) {
+      _mostrarUpsellPremium();
+      return;
+    }
+    if (_despesasFiltradas.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Não há despesas para exportar'),
+          backgroundColor: Colors.red));
+      return;
+    }
+    setState(() => _exportando = true);
+    try {
+      final bytes = await gerarPdfDespesas(
+        _despesasFiltradas,
+        _moedaAtual,
+        nomeViagem: _viagemSelecionada?.nome ?? '',
+      );
+      final nomeViagem = sanitizarNomeArquivo(_viagemSelecionada?.nome ?? 'viagem');
+      final caminho =
+          '$_idUsuario/exportacoes/despesas_${nomeViagem}_${DateTime.now().millisecondsSinceEpoch}.pdf';
+      final url = await StorageService()
+          .upload(caminho, bytes, contentType: 'application/pdf');
+      setState(() => _exportando = false);
+      if (mounted) _mostrarLinkExportacao(url);
+    } catch (e) {
+      // ignore: avoid_print
+      print('Erro ao exportar despesas em PDF: $e');
+      setState(() => _exportando = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(
+                'Erro ao gerar exportação: ${e.toString().replaceFirst('Exception: ', '')}'),
+            backgroundColor: Colors.red));
+      }
+    }
+  }
+
+  void _mostrarUpsellPremium() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Recurso Premium'),
+        content: const Text(
+            'A exportação em PDF é exclusiva do plano Premium. Ative o '
+            'Premium em Perfil para usar esse e outros recursos.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Entendi')),
+        ],
+      ),
+    );
   }
 
   void _mostrarLinkExportacao(String url) {
@@ -627,17 +700,42 @@ class _DespesasScreenState extends State<DespesasScreen> {
         foregroundColor: kTextDark,
         elevation: 0,
         actions: [
-          IconButton(
-            icon: _exportando
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                        strokeWidth: 2, color: kPrimaryColor))
-                : const Icon(Icons.ios_share),
-            tooltip: 'Exportar despesas (CSV)',
-            onPressed: _exportando ? null : _exportar,
-          ),
+          _exportando
+              ? const Padding(
+                  padding: EdgeInsets.all(14),
+                  child: SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: kPrimaryColor)),
+                )
+              : PopupMenuButton<String>(
+                  icon: const Icon(Icons.ios_share),
+                  tooltip: 'Exportar despesas',
+                  onSelected: (opcao) {
+                    if (opcao == 'csv') _exportar();
+                    if (opcao == 'pdf') _exportarPdf();
+                  },
+                  itemBuilder: (ctx) => [
+                    const PopupMenuItem(
+                      value: 'csv',
+                      child: Text('Exportar em CSV'),
+                    ),
+                    PopupMenuItem(
+                      value: 'pdf',
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text('Exportar em PDF'),
+                          if (!_premium) ...[
+                            const SizedBox(width: 6),
+                            const Icon(Icons.lock, size: 14, color: kTextGrey),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
           // "+" minimalista no canto superior direito — antes era um
           // FloatingActionButton flutuante, que sobrepunha a barra de
           // Total na parte inferior da tela.

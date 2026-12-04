@@ -133,6 +133,20 @@ class AuthService {
     return StorageService().upload('$idUsuario/perfil.jpg', bytes);
   }
 
+  /// Ativa/desativa o Premium (v8). Sem gateway de pagamento nesta
+  /// versão — é o próprio usuário quem liga/desliga, direto no app;
+  /// ver nota em migracao_v8.sql sobre essa ser uma simulação.
+  Future<bool> definirPremium(String idUsuario, bool premium) async {
+    try {
+      await _client
+          .from('profiles')
+          .update({'premium': premium}).eq('id', idUsuario);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Exclusão de conta (LGPD — direito de eliminação dos dados pessoais).
   /// Reautentica com a senha atual (mesma exigência de segurança do
   /// alterarSenha, ainda mais importante aqui por ser irreversível) e

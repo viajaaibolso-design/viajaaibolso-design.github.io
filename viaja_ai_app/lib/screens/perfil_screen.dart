@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 import '../constants.dart';
 import '../services/auth_service.dart';
+import '../services/sessao_service.dart';
 import '../utils/moedas.dart';
 import 'login_screen.dart';
 import 'configuracoes_screen.dart';
@@ -22,6 +23,7 @@ class _PerfilScreenState extends State<PerfilScreen> {
   String _email = '';
   String? _fotoUrl;
   String _moedaPadrao = 'BRL';
+  bool _premium = false;
   late final String _idUsuario;
   Uint8List? _fotoBytesLocal;
   bool _carregandoFoto = false;
@@ -42,6 +44,7 @@ class _PerfilScreenState extends State<PerfilScreen> {
         _email = perfil.email;
         _fotoUrl = perfil.fotoUrl;
         _moedaPadrao = perfil.moedaPadrao;
+        _premium = perfil.premium;
       });
     } catch (_) {
       if (mounted) {
@@ -91,6 +94,115 @@ class _PerfilScreenState extends State<PerfilScreen> {
             backgroundColor: Colors.red));
       }
     }
+  }
+
+  String _formatarDataHora(String? iso) {
+    if (iso == null) return '';
+    final data = DateTime.tryParse(iso);
+    if (data == null) return '';
+    final local = data.toLocal();
+    String dois(int n) => n.toString().padLeft(2, '0');
+    return '${dois(local.day)}/${dois(local.month)} às ${dois(local.hour)}:${dois(local.minute)}';
+  }
+
+  /// Tela de gerenciamento do Premium (v8): liga/desliga (simulado, sem
+  /// cobrança real — ver nota em migracao_v8.sql) e mostra os aparelhos
+  /// conectados com a conta, já que o limite de aparelhos simultâneos
+  /// (1 gratuito / 2 Premium) é o motivo mais concreto pra alguém notar
+  /// a diferença entre os planos.
+  Future<void> _abrirPremium() async {
+    final deviceIdAtual = await SessaoService().deviceIdAtual();
+    if (!mounted) return;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          return AlertDialog(
+            title: const Text('Premium'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Conta Premium'),
+                    subtitle: Text(_premium
+                        ? 'Ativo — uso ilimitado do Agente de vIAgens, '
+                            'exportação em PDF, viagens compartilhadas e '
+                            'acesso em até 2 aparelhos simultâneos.'
+                        : 'Gratuito — 1 aparelho por vez e limite mensal de '
+                            'mensagens no Agente de vIAgens.'),
+                    value: _premium,
+                    activeColor: kAccentGold,
+                    onChanged: (novoValor) async {
+                      final ok =
+                          await _service.definirPremium(_idUsuario, novoValor);
+                      if (ok) {
+                        setDialogState(() => _premium = novoValor);
+                        setState(() => _premium = novoValor);
+                      }
+                    },
+                  ),
+                  const Divider(height: 24),
+                  const Text('Aparelhos conectados',
+                      style: TextStyle(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 4),
+                  Text(
+                    _premium
+                        ? 'Até 2 aparelhos ao mesmo tempo. Entrar num 3º '
+                            'desconecta automaticamente o mais antigo.'
+                        : 'Só 1 aparelho por vez no plano gratuito. Entrar '
+                            'em outro desconecta automaticamente este.',
+                    style: const TextStyle(color: kTextGrey, fontSize: 12),
+                  ),
+                  const SizedBox(height: 8),
+                  FutureBuilder<List<Map<String, dynamic>>>(
+                    future: SessaoService().listarSessoesAtivas(),
+                    builder: (ctx, snap) {
+                      if (!snap.hasData) {
+                        return const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 12),
+                          child: Center(
+                              child: CircularProgressIndicator(
+                                  color: kPrimaryColor)),
+                        );
+                      }
+                      final sessoes = snap.data!;
+                      if (sessoes.isEmpty) {
+                        return const Text('Nenhum aparelho registrado ainda.',
+                            style: TextStyle(color: kTextGrey));
+                      }
+                      return Column(
+                        children: sessoes.map((s) {
+                          final esteAparelho = s['device_id'] == deviceIdAtual;
+                          return ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: const Icon(Icons.devices,
+                                color: kPrimaryColor),
+                            title: Text(
+                                (s['device_label'] as String?) ?? 'Aparelho'),
+                            subtitle: Text(esteAparelho
+                                ? 'Este aparelho · ativo em ${_formatarDataHora(s['ultimo_acesso'] as String?)}'
+                                : 'Ativo em ${_formatarDataHora(s['ultimo_acesso'] as String?)}'),
+                          );
+                        }).toList(),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Fechar')),
+            ],
+          );
+        },
+      ),
+    );
   }
 
   Future<void> _logoff() async {
@@ -455,6 +567,12 @@ class _PerfilScreenState extends State<PerfilScreen> {
               subtitulo:
                   '$_moedaPadrao - ${kMoedas[_moedaPadrao] ?? ''} (${simboloMoeda(_moedaPadrao)})',
               onTap: _selecionarMoedaPadrao,
+            ),
+            _OpcaoPerfil(
+              icone: _premium ? Icons.workspace_premium : Icons.star_border,
+              titulo: 'Premium',
+              subtitulo: _premium ? 'Ativo' : 'Gratuito — toque para ativar',
+              onTap: _abrirPremium,
             ),
             _OpcaoPerfil(
               icone: Icons.settings,

@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
 import '../models/despesa.dart';
 
 /// DEF-03: o nome da chave de um arquivo no Supabase Storage só aceita
@@ -86,4 +89,68 @@ String gerarCsvDespesas(List<Despesa> despesas, String moedaLocal) {
   linhas.writeln('Total;;;;${total.toStringAsFixed(2).replaceAll('.', ',')}');
 
   return linhas.toString();
+}
+
+
+/// Exportação em PDF (recurso Premium, v8) — mesma informação do CSV
+/// (RF23), só que formatada como relatório para imprimir/anexar numa
+/// prestação de contas, sem precisar abrir numa planilha.
+Future<Uint8List> gerarPdfDespesas(
+  List<Despesa> despesas,
+  String moedaLocal, {
+  String nomeViagem = '',
+}) async {
+  final doc = pw.Document();
+  final total = despesas.fold<double>(0, (soma, d) => soma + d.valor);
+
+  final linhas = despesas
+      .map((d) => [
+            d.data,
+            d.descricao,
+            d.categoria ?? '',
+            d.formaPagamento,
+            d.valor.toStringAsFixed(2),
+          ])
+      .toList();
+
+  doc.addPage(
+    pw.MultiPage(
+      pageFormat: PdfPageFormat.a4,
+      build: (context) => [
+        pw.Header(
+          level: 0,
+          text: nomeViagem.isNotEmpty ? 'Despesas — $nomeViagem' : 'Despesas',
+        ),
+        pw.Table.fromTextArray(
+          headers: [
+            'Data',
+            'Descrição',
+            'Categoria',
+            'Forma de pagamento',
+            'Valor ($moedaLocal)',
+          ],
+          data: linhas,
+          headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+          cellAlignment: pw.Alignment.centerLeft,
+          columnWidths: const {
+            0: pw.FlexColumnWidth(1.4),
+            1: pw.FlexColumnWidth(3),
+            2: pw.FlexColumnWidth(1.6),
+            3: pw.FlexColumnWidth(2),
+            4: pw.FlexColumnWidth(1.4),
+          },
+        ),
+        pw.SizedBox(height: 14),
+        pw.Align(
+          alignment: pw.Alignment.centerRight,
+          child: pw.Text(
+            'Total: ${total.toStringAsFixed(2)} $moedaLocal',
+            style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 13),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  return doc.save();
 }

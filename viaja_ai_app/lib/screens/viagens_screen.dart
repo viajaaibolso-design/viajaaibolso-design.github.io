@@ -17,6 +17,7 @@ class ViagensScreen extends StatefulWidget {
 class _ViagensScreenState extends State<ViagensScreen> {
   List<Viagem> _viagens = [];
   bool _loading = true;
+  bool _premium = false;
   late final String _idUsuario;
   String? _viagemAtivaId;
 
@@ -35,11 +36,82 @@ class _ViagensScreenState extends State<ViagensScreen> {
       setState(() {
         _viagens = lista;
         _viagemAtivaId = perfil.viagemAtivaId;
+        _premium = perfil.premium;
         _loading = false;
       });
     } catch (_) {
       setState(() => _loading = false);
     }
+  }
+
+  /// Convite para viagem compartilhada — recurso Premium (v8). A
+  /// checagem definitiva de dono/premium é feita na Edge Function
+  /// "convidar-viagem"; aqui só evita a chamada óbvia quando dá pra ver
+  /// de cara que não vai funcionar (conta não é Premium).
+  Future<void> _convidar(Viagem viagem) async {
+    if (!_premium) {
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Recurso Premium'),
+          content: const Text(
+              'Viagens compartilhadas são exclusivas do plano Premium. '
+              'Ative o Premium em Perfil para convidar outras pessoas.'),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Entendi')),
+          ],
+        ),
+      );
+      return;
+    }
+
+    final emailCtrl = TextEditingController();
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Convidar para "${viagem.nome}"'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+                'A pessoa precisa já ter uma conta no Viajaí Bolso. Ela '
+                'passa a ver e registrar despesas nesta viagem.'),
+            const SizedBox(height: 12),
+            TextField(
+              controller: emailCtrl,
+              keyboardType: TextInputType.emailAddress,
+              decoration: InputDecoration(
+                labelText: 'E-mail da pessoa',
+                border:
+                    OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Convidar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmar != true || emailCtrl.text.trim().isEmpty) return;
+    if (!mounted) return;
+
+    final resultado = await ViagemService()
+        .convidarParaViagem(viagem.idViagem!, emailCtrl.text.trim());
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(resultado['mensagem'] ?? ''),
+      backgroundColor: resultado['code'] == 200 ? kPrimaryColor : Colors.red,
+    ));
   }
 
   Future<void> _definirComoAtiva(Viagem viagem) async {
@@ -182,6 +254,7 @@ class _ViagensScreenState extends State<ViagensScreen> {
                     itemBuilder: (ctx, i) {
                       final v = _viagens[i];
                       final ativa = _viagemAtivaId == v.idViagem;
+                      final souDono = v.idUsuario == _idUsuario;
                       return Container(
                         margin: const EdgeInsets.only(bottom: 16),
                         decoration: BoxDecoration(
@@ -228,6 +301,25 @@ class _ViagensScreenState extends State<ViagensScreen> {
                                               fontWeight: FontWeight.bold)),
                                     ),
                                   ),
+                                if (!souDono)
+                                  Positioned(
+                                    top: 10,
+                                    right: 10,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 10, vertical: 4),
+                                      decoration: BoxDecoration(
+                                        color: kPrimaryLight,
+                                        borderRadius:
+                                            BorderRadius.circular(999),
+                                      ),
+                                      child: const Text('Compartilhada com você',
+                                          style: TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.bold)),
+                                    ),
+                                  ),
                               ],
                             ),
                             Padding(
@@ -260,26 +352,41 @@ class _ViagensScreenState extends State<ViagensScreen> {
                                             onPressed: () =>
                                                 _definirComoAtiva(v),
                                           ),
-                                          IconButton(
-                                            icon: const Icon(Icons.edit,
-                                                color: kPrimaryColor,
-                                                size: 20),
-                                            onPressed: () async {
-                                              await Navigator.push(
-                                                  context,
-                                                  MaterialPageRoute(
-                                                      builder: (_) =>
-                                                          NovaViagemScreen(
-                                                              viagem: v)));
-                                              _carregar();
-                                            },
-                                          ),
-                                          IconButton(
-                                            icon: const Icon(Icons.delete,
-                                                color: Colors.red, size: 20),
-                                            onPressed: () =>
-                                                _confirmarRemocao(v),
-                                          ),
+                                          // Convidar, editar e remover são
+                                          // exclusivos do dono da viagem —
+                                          // um membro convidado só vê e
+                                          // registra despesas (ver RLS em
+                                          // migracao_v8.sql).
+                                          if (souDono) ...[
+                                            IconButton(
+                                              icon: const Icon(
+                                                  Icons.person_add_alt,
+                                                  color: kPrimaryLight,
+                                                  size: 20),
+                                              tooltip: 'Convidar para a viagem',
+                                              onPressed: () => _convidar(v),
+                                            ),
+                                            IconButton(
+                                              icon: const Icon(Icons.edit,
+                                                  color: kPrimaryColor,
+                                                  size: 20),
+                                              onPressed: () async {
+                                                await Navigator.push(
+                                                    context,
+                                                    MaterialPageRoute(
+                                                        builder: (_) =>
+                                                            NovaViagemScreen(
+                                                                viagem: v)));
+                                                _carregar();
+                                              },
+                                            ),
+                                            IconButton(
+                                              icon: const Icon(Icons.delete,
+                                                  color: Colors.red, size: 20),
+                                              onPressed: () =>
+                                                  _confirmarRemocao(v),
+                                            ),
+                                          ],
                                         ],
                                       ),
                                     ],

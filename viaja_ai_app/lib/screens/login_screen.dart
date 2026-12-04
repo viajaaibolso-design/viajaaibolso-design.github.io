@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../constants.dart';
 import '../services/auth_service.dart';
+import '../services/sessao_service.dart';
 import 'cadastro_screen.dart';
 import 'recuperar_senha_screen.dart';
 import 'main_screen.dart';
@@ -36,6 +37,10 @@ class _LoginScreenState extends State<LoginScreen> {
 
       if (resultado['code'] == 200) {
         // A sessão já fica salva automaticamente pelo Supabase Auth.
+        // Registra este aparelho antes de entrar — se isso derrubar um
+        // aparelho mais antigo que passou do limite, é lá que o
+        // heartbeat (ver main_screen.dart) vai perceber e desconectar.
+        await SessaoService().registrarSessaoAtual();
         if (mounted) {
           Navigator.pushReplacement(
               context, MaterialPageRoute(builder: (_) => const MainScreen()));

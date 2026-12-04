@@ -18,6 +18,54 @@ class ChatService {
 
   String get _idUsuario => _client.auth.currentUser!.id;
 
+  /// Limite mensal de mensagens/roteiros do Agente de vIAgens no plano
+  /// gratuito (v8) — acima disso, só contas Premium continuam usando.
+  /// Número escolhido arbitrariamente para este momento do TCC; dá pra
+  /// ajustar sem mudar nada além desta constante.
+  static const int limiteMensagensGratuito = 15;
+
+  Future<bool> _isPremium() async {
+    try {
+      final perfil = await _client
+          .from('profiles')
+          .select('premium')
+          .eq('id', _idUsuario)
+          .maybeSingle();
+      return (perfil?['premium'] as bool?) ?? false;
+    } catch (_) {
+      // Se a coluna/consulta falhar (ex.: migração v8 não aplicada
+      // ainda), trata como não-premium em vez de quebrar o chat.
+      return false;
+    }
+  }
+
+  /// Conta as mensagens enviadas pelo usuário (chat + roteiro) neste mês
+  /// via RPC (migracao_v8.sql), pra aplicar o limite do plano gratuito.
+  Future<int> _contarMensagensDoMes() async {
+    try {
+      final resultado = await _client.rpc('contar_mensagens_mes');
+      return (resultado as num?)?.toInt() ?? 0;
+    } catch (_) {
+      // Tolerante a falha: se a função ainda não existir no banco, não
+      // bloqueia ninguém por engano.
+      return 0;
+    }
+  }
+
+  /// Lança uma exceção com mensagem amigável se a conta gratuita já
+  /// atingiu o limite mensal. Chamado antes de salvar uma nova pergunta
+  /// (chat comum ou entrevista de planejamento).
+  Future<void> _verificarLimiteGratuito() async {
+    if (await _isPremium()) return;
+    final usadas = await _contarMensagensDoMes();
+    if (usadas >= limiteMensagensGratuito) {
+      throw Exception(
+          'Você atingiu o limite de $limiteMensagensGratuito mensagens do '
+          'Agente de vIAgens este mês no plano gratuito. Assine o Premium '
+          'em Perfil para uso ilimitado.');
+    }
+  }
+
   /// Retorna a conversa mais recente do usuário, criando uma nova se ele
   /// ainda não tiver nenhuma. Por enquanto o app trabalha com um único
   /// histórico contínuo por usuário (mais simples pra um app de viagem).
@@ -77,6 +125,7 @@ class ChatService {
     required List<MensagemChat> historico,
     Map<String, dynamic>? contextoViagem,
   }) async {
+    await _verificarLimiteGratuito();
     await _salvarMensagem(conversaId, 'user', mensagem);
 
     // Manda só as últimas mensagens pra não deixar a requisição gigante
@@ -159,6 +208,7 @@ class ChatService {
     required String conversaId,
     required Map<String, dynamic> entrevista,
   }) async {
+    await _verificarLimiteGratuito();
     final resumo = resumirEntrevista(entrevista);
     await _salvarMensagem(conversaId, 'user', resumo);
 

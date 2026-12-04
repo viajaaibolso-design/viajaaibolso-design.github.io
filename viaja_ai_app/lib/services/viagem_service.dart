@@ -9,15 +9,59 @@ import '../models/despesa.dart';
 class ViagemService {
   final _client = Supabase.instance.client;
 
+  /// Lista as viagens do usuário — desde a v8, isso inclui tanto as
+  /// próprias viagens quanto as viagens compartilhadas em que ele foi
+  /// adicionado como membro (recurso Premium). Por isso o filtro
+  /// "eq('user_id', idUsuario)" foi removido: quem decide o que cada
+  /// usuário pode ver aqui já são as políticas de RLS de viagens
+  /// (dono vê tudo; membro vê só as viagens em que foi convidado — ver
+  /// migracao_v8.sql), não o filtro no client.
   Future<List<Viagem>> listar(String idUsuario) async {
     final data = await _client
         .from('viagens_resumo')
         .select()
-        .eq('user_id', idUsuario)
         .order('data_inicio', ascending: false);
     return (data as List)
         .map((e) => Viagem.fromJson(e as Map<String, dynamic>))
         .toList();
+  }
+
+  /// Convida outra pessoa (pelo e-mail) para uma viagem compartilhada —
+  /// recurso Premium (v8). A busca do usuário pelo e-mail e a checagem
+  /// de dono/premium acontecem na Edge Function "convidar-viagem", não
+  /// aqui (ver nota no arquivo da função).
+  Future<Map<String, dynamic>> convidarParaViagem(
+      String idViagem, String email) async {
+    try {
+      final resposta = await _client.functions.invoke(
+        'convidar-viagem',
+        body: {'idViagem': idViagem, 'email': email},
+      );
+      final dados = resposta.data;
+      if (dados is Map && dados['erro'] != null) {
+        return {'code': 400, 'mensagem': dados['erro'].toString()};
+      }
+      return {
+        'code': 200,
+        'mensagem': 'Convite enviado! ${dados is Map ? dados['email'] ?? '' : ''} '
+                'já pode ver e registrar despesas nesta viagem.'
+      };
+    } catch (_) {
+      return {
+        'code': 500,
+        'mensagem': 'Não foi possível enviar o convite agora. Tente novamente.'
+      };
+    }
+  }
+
+  /// Lista quem já tem acesso a uma viagem compartilhada (além do dono).
+  Future<List<Map<String, dynamic>>> listarMembros(String idViagem) async {
+    final data = await _client
+        .from('viagem_membros')
+        .select('email, convidado_em')
+        .eq('id_viagem', idViagem)
+        .order('convidado_em');
+    return (data as List).cast<Map<String, dynamic>>();
   }
 
   Future<Map<String, dynamic>> cadastrar(Map<String, dynamic> dados) async {
