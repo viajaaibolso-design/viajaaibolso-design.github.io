@@ -23,15 +23,15 @@ class SobreScreen extends StatelessWidget {
           Center(
             child: Column(
               children: [
-                Container(
-                  width: 72,
-                  height: 72,
-                  decoration: const BoxDecoration(
-                    color: kPrimaryColor,
-                    shape: BoxShape.circle,
+                // Logo (v10): ícone de verdade do app, no lugar do
+                // círculo genérico com ícone de avião.
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child: Image.asset(
+                    'assets/images/logo_icon.png',
+                    width: 84,
+                    height: 84,
                   ),
-                  child: const Icon(Icons.flight_takeoff,
-                      color: Colors.white, size: 36),
                 ),
                 const SizedBox(height: 14),
                 const Text('ViajAí Bolso',

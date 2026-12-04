@@ -1,11 +1,11 @@
 {
-    "name": "viaja_ai_app",
-    "short_name": "viaja_ai_app",
+    "name": "ViajAí Bolso",
+    "short_name": "ViajAí Bolso",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#2B4C6F",
+    "theme_color": "#2B4C6F",
+    "description": "Controle seus gastos em cada viagem",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

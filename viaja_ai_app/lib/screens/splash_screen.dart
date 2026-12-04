@@ -50,19 +50,16 @@ class _SplashScreenState extends State<SplashScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.flight_takeoff, color: Colors.white, size: 80),
-            const SizedBox(height: 16),
-            const Text(
-              'Viajaí',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 42,
-                fontWeight: FontWeight.bold,
+            // Logo (v10): o ícone já traz o nome do app embutido na
+            // arte, então não repetimos "Viajaí"/"Bolso" como texto
+            // separado aqui embaixo.
+            ClipRRect(
+              borderRadius: BorderRadius.circular(28),
+              child: Image.asset(
+                'assets/images/logo_icon.png',
+                width: 140,
+                height: 140,
               ),
-            ),
-            const Text(
-              'Bolso',
-              style: TextStyle(color: Colors.white70, fontSize: 18),
             ),
             const SizedBox(height: 40),
             const Text(

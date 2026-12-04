@@ -64,18 +64,11 @@ class _LoginScreenState extends State<LoginScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              const SizedBox(height: 60),
-              const Icon(Icons.flight_takeoff, color: kPrimaryColor, size: 50),
-              const Text(
-                'Viajaí',
-                style: TextStyle(
-                    color: kPrimaryColor,
-                    fontSize: 36,
-                    fontWeight: FontWeight.bold),
-              ),
-              const Text('Bolso',
-                  style: TextStyle(color: kPrimaryLight, fontSize: 16)),
-              const SizedBox(height: 48),
+              const SizedBox(height: 40),
+              // Logo (v10) — a versão com fundo transparente combina com
+              // o fundo branco desta tela (ver assets/images/logo_wordmark.png).
+              Image.asset('assets/images/logo_wordmark.png', height: 100),
+              const SizedBox(height: 32),
               const Text('Bem-vindo de volta!',
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
               const Text('Faça login para continuar',
