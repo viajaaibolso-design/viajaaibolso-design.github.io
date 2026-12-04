@@ -319,5 +319,15 @@
       "novo lib/utils/moeda_formatter.dart: formatador de campo (MoedaInputFormatter) que aplica a mascara de moeda brasileira (ponto como separador de milhar, virgula decimal, 2 casas) enquanto a pessoa digita, mais os helpers moedaParaDouble() e doubleParaMoedaMascarada() para converter entre o texto mascarado e o valor numerico.",
       "Mascara aplicada nos tres campos de valor monetario do app: orcamento da viagem (nova_viagem_screen.dart), valor de despesa (despesas_screen.dart) e orcamento informado na entrevista do planejamento com o Agente de vIAgens (chat_screen.dart) -- cada um exibindo o cifrao correspondente como prefixo do campo."
     ]
+  },
+  {
+    "versao": "25",
+    "data": "04/12/2026",
+    "titulo": "Corrige erro que impedia listar/cadastrar viagens (recursao de RLS da v8)",
+    "resumo": "Encontrada a causa raiz do problema relatado pelo usuario (viagem nao aparecia na lista depois de salva, app lento/travado ao cadastrar): a politica de seguranca (RLS) adicionada na v8 para viagens compartilhadas criou um ciclo entre as tabelas viagens e viagem_membros -- cada consulta a viagens forcava o banco a reavaliar essas duas politicas infinitamente, resultando em erro 500 sempre que o app tentava listar as viagens (view viagens_resumo e funcao dashboard_fase1). O cadastro da viagem em si continuava funcionando (ela ficava salva no banco), mas a lista nunca mais recarregava depois, dando a falsa impressao de que nada tinha sido salvo. Corrigido com uma nova migracao SQL que precisa ser aplicada manualmente no Supabase. Tambem corrigidos dois problemas no app que escondiam esse erro: a tela de Minhas Viagens travava silenciosamente (sem nenhum aviso) na segunda vez que recarregava a lista, e um erro de carregamento aparecia como se fosse simplesmente \"nenhuma viagem cadastrada\".",
+    "mudancas": [
+      "NOVO supabase/migracao_v9.sql (precisa ser rodada manualmente no SQL Editor do Supabase -- ver instrucoes no proprio arquivo): cria as funcoes eh_dono_da_viagem()/eh_membro_da_viagem() (SECURITY DEFINER, nao reaplicam RLS) e reescreve as 4 politicas de RLS afetadas (em viagem_membros, viagens e despesas) para usarem essas funcoes em vez de se consultarem uma a outra diretamente, o que causava a recursao infinita.",
+      "lib/screens/viagens_screen.dart: corrige um campo que era \"late final\" e quebrava com LateInitializationError (sem nenhum aviso visivel) na segunda vez que a lista de viagens recarregava; a tela agora tambem mostra uma mensagem de erro real + botao \"Tentar novamente\" quando o carregamento falha, em vez de parecer que nao ha viagens cadastradas."
+    ]
   }
 ]
