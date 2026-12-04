@@ -161,32 +161,45 @@ class _NovaViagemScreenState extends State<NovaViagemScreen> {
         }
       }
 
-      if (_editando) {
-        await ViagemService().atualizar({
-          'id_viagem': widget.viagem!.idViagem,
-          'nome': _nomeCtrl.text.trim(),
-          'destino': _destinoCtrl.text.trim(),
-          'foto_url': fotoUrl,
-          'data_inicio': _toIso(_dataInicio!),
-          'data_fim': _toIso(_dataFim!),
-          'orcamento': orcamentoInformado,
-          'moeda_local': _moedaLocal,
-        });
-      } else {
-        await ViagemService().cadastrar({
-          'nome': _nomeCtrl.text.trim(),
-          'destino': _destinoCtrl.text.trim(),
-          'foto_url': fotoUrl,
-          'data_inicio': _toIso(_dataInicio!),
-          'data_fim': _toIso(_dataFim!),
-          'orcamento': orcamentoInformado,
-          'user_id': idUsuario,
-          'moeda_local': _moedaLocal,
-        });
+      final resultado = _editando
+          ? await ViagemService().atualizar({
+              'id_viagem': widget.viagem!.idViagem,
+              'nome': _nomeCtrl.text.trim(),
+              'destino': _destinoCtrl.text.trim(),
+              'foto_url': fotoUrl,
+              'data_inicio': _toIso(_dataInicio!),
+              'data_fim': _toIso(_dataFim!),
+              'orcamento': orcamentoInformado,
+              'moeda_local': _moedaLocal,
+            })
+          : await ViagemService().cadastrar({
+              'nome': _nomeCtrl.text.trim(),
+              'destino': _destinoCtrl.text.trim(),
+              'foto_url': fotoUrl,
+              'data_inicio': _toIso(_dataInicio!),
+              'data_fim': _toIso(_dataFim!),
+              'orcamento': orcamentoInformado,
+              'user_id': idUsuario,
+              'moeda_local': _moedaLocal,
+            });
+
+      // DEF (v9): antes esta tela não conferia o retorno de
+      // cadastrar()/atualizar() -- mesmo quando o salvamento falhava
+      // (ex.: RLS, coluna obrigatória faltando), esses métodos já
+      // tratavam a exceção e devolviam {'code': 500, ...} em vez de
+      // lançar, e a tela fechava do mesmo jeito como se tivesse dado
+      // certo. A viagem não aparecia na lista depois, sem nenhum aviso
+      // do motivo.
+      if (resultado['code'] != 200) {
+        _mostrarErro(
+            (resultado['mensagem'] as String?) ?? 'Erro ao salvar viagem');
+        setState(() => _loading = false);
+        return;
       }
       if (mounted) Navigator.pop(context);
-    } catch (_) {
-      _mostrarErro('Erro ao salvar viagem');
+    } catch (e) {
+      _mostrarErro(
+          'Erro ao salvar viagem: ${e.toString().replaceFirst('Exception: ', '')}');
     }
     setState(() => _loading = false);
   }

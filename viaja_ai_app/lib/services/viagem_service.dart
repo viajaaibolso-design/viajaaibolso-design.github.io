@@ -68,8 +68,17 @@ class ViagemService {
     try {
       await _client.from('viagens').insert(dados);
       return {'code': 200};
-    } catch (_) {
-      return {'code': 500, 'mensagem': 'Erro ao salvar viagem'};
+    } catch (e) {
+      // DEF (v9): antes devolvia uma mensagem genérica sem nenhum
+      // detalhe, e a tela de cadastro nem chegava a mostrar essa
+      // mensagem pra ninguém (ver nova_viagem_screen.dart) -- a viagem
+      // simplesmente "sumia" sem explicação. Agora inclui o motivo real
+      // (ex.: RLS, coluna obrigatória faltando) pra facilitar diagnóstico.
+      return {
+        'code': 500,
+        'mensagem':
+            'Erro ao salvar viagem: ${e.toString().replaceFirst('Exception: ', '')}'
+      };
     }
   }
 
@@ -79,8 +88,12 @@ class ViagemService {
       final id = payload.remove('id_viagem');
       await _client.from('viagens').update(payload).eq('id', id);
       return {'code': 200};
-    } catch (_) {
-      return {'code': 500, 'mensagem': 'Erro ao atualizar viagem'};
+    } catch (e) {
+      return {
+        'code': 500,
+        'mensagem':
+            'Erro ao atualizar viagem: ${e.toString().replaceFirst('Exception: ', '')}'
+      };
     }
   }
 
