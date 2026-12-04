@@ -24,6 +24,10 @@ class ChatService {
   /// ajustar sem mudar nada além desta constante.
   static const int limiteMensagensGratuito = 15;
 
+  /// Exposto publicamente para a tela de chat decidir se o botão de
+  /// apagar conversa (recurso Premium, v9) fica habilitado.
+  Future<bool> isPremium() => _isPremium();
+
   Future<bool> _isPremium() async {
     try {
       final perfil = await _client
@@ -85,6 +89,21 @@ class ChatService {
         .select('id')
         .single();
     return nova['id'] as String;
+  }
+
+  /// Apaga a conversa atual e, em cascata (FK de mensagens.conversa_id
+  /// com "on delete cascade"), todo o histórico de mensagens dela --
+  /// recurso Premium (v9): dá pra "recomeçar do zero" sem carregar
+  /// negociações/respostas antigas no histórico enviado pra IA.
+  /// obterOuCriarConversa() cria uma conversa nova (vazia) na próxima
+  /// chamada, já que não sobra nenhuma linha em "conversas" pra reusar.
+  Future<void> excluirConversaAtual(String conversaId) async {
+    if (!await _isPremium()) {
+      throw Exception(
+          'Apagar o histórico do Agente de vIAgens é exclusivo do plano '
+          'Premium. Ative o Premium em Perfil para usar esse recurso.');
+    }
+    await _client.from('conversas').delete().eq('id', conversaId);
   }
 
   Future<List<MensagemChat>> listarMensagens(String conversaId) async {

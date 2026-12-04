@@ -31,10 +31,21 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _enviando = false;
   String? _erroCarregamento;
 
+  // Apagar conversa (v9) é recurso Premium -- carregado à parte, igual
+  // ao padrão já usado em despesas_screen.dart/viagens_screen.dart, pra
+  // não atrasar o carregamento normal do chat caso essa consulta demore.
+  bool _premium = false;
+
   @override
   void initState() {
     super.initState();
     _iniciar();
+    _carregarPremium();
+  }
+
+  Future<void> _carregarPremium() async {
+    final premium = await _chatService.isPremium();
+    if (mounted) setState(() => _premium = premium);
   }
 
   @override
@@ -449,6 +460,72 @@ class _ChatScreenState extends State<ChatScreen> {
     await _enviarPlanejamento(entrevista);
   }
 
+  void _mostrarUpsellPremium() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Recurso Premium'),
+        content: const Text(
+            'Apagar o histórico de conversas com o Agente de vIAgens é '
+            'exclusivo do plano Premium. Ative o Premium em Perfil para '
+            'usar esse e outros recursos.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Entendi')),
+        ],
+      ),
+    );
+  }
+
+  /// Apaga a conversa atual e recomeça do zero (recurso Premium, v9).
+  /// Pede confirmação antes, já que é uma ação irreversível -- some com
+  /// todo o histórico de mensagens dessa conversa.
+  Future<void> _apagarConversa() async {
+    if (!_premium) {
+      _mostrarUpsellPremium();
+      return;
+    }
+    if (_conversaId == null || _enviando) return;
+
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Apagar conversa?'),
+        content: const Text(
+            'Isso vai apagar todo o histórico de mensagens com o Agente de '
+            'vIAgens e começar uma conversa nova. Essa ação não pode ser '
+            'desfeita.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Apagar', style: TextStyle(color: kAlertRust)),
+          ),
+        ],
+      ),
+    );
+    if (confirmar != true) return;
+
+    try {
+      await _chatService.excluirConversaAtual(_conversaId!);
+      if (!mounted) return;
+      setState(() {
+        _mensagens = [];
+        _conversaId = null;
+      });
+      await _iniciar();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(e.toString().replaceFirst('Exception: ', '')),
+        backgroundColor: kAlertRust,
+      ));
+    }
+  }
+
   Widget _buildBolha(MensagemChat m) {
     final isUsuario = m.isUsuario;
     return Align(
@@ -521,6 +598,25 @@ class _ChatScreenState extends State<ChatScreen> {
         backgroundColor: Colors.white,
         foregroundColor: kTextDark,
         elevation: 0,
+        actions: [
+          IconButton(
+            tooltip: 'Apagar conversa',
+            onPressed:
+                (_carregando || _enviando) ? null : _apagarConversa,
+            icon: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                const Icon(Icons.delete_outline),
+                if (!_premium)
+                  const Positioned(
+                    right: -2,
+                    bottom: -2,
+                    child: Icon(Icons.lock, size: 12, color: kTextGrey),
+                  ),
+              ],
+            ),
+          ),
+        ],
       ),
       body: SafeArea(
         child: _carregando

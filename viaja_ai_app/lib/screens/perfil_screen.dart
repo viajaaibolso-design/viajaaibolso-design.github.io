@@ -125,12 +125,24 @@ class _PerfilScreenState extends State<PerfilScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (!_premium) ...[
+                    const Text(
+                      'R\$ 12,90/mês',
+                      style: TextStyle(
+                        color: kAccentGold,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 20,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Conta Premium'),
                     subtitle: Text(_premium
                         ? 'Ativo — uso ilimitado do Agente de vIAgens, '
-                            'exportação em PDF, viagens compartilhadas e '
+                            'exportação em PDF, viagens compartilhadas, '
+                            'apagar o histórico do Agente de vIAgens e '
                             'acesso em até 2 aparelhos simultâneos.'
                         : 'Gratuito — 1 aparelho por vez e limite mensal de '
                             'mensagens no Agente de vIAgens.'),
