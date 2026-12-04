@@ -288,5 +288,14 @@
       "lib/services/viagem_service.dart, lib/screens/viagens_screen.dart: convite para viagem compartilhada (exclusivo do dono Premium), selo 'Compartilhada com você' para quem foi convidado, e ocultação das ações de editar/excluir/convidar para quem não é o dono.",
       "lib/models/usuario.dart, lib/services/auth_service.dart, pubspec.yaml: campo premium no modelo de usuário, função para ativar/desativar o plano, e as novas dependências shared_preferences e pdf."
     ]
+  },
+  {
+    "versao": "22",
+    "data": "04/12/2026",
+    "titulo": "Filtro por ano na tela de Minhas Viagens",
+    "resumo": "A pedido do usuário, foi adicionado um filtro por ano na tela de Minhas Viagens, para evitar que viagens de anos anteriores fiquem todas misturadas numa lista só conforme o app vai acumulando histórico. Um seletor no topo da tela (ao lado do título) mostra o ano em uso e abre um menu com os demais anos em que há viagens cadastradas, além da opção \"Todos os anos\". A tela abre por padrão já filtrada no ano atual. A viagem marcada como \"ativa no dashboard\" respeita o filtro: se ela for de um ano diferente do selecionado, fica oculta como qualquer outra até a pessoa escolher o ano correspondente.",
+    "mudancas": [
+      "lib/screens/viagens_screen.dart: novo campo _anoFiltro (padrão: ano atual, só definido no primeiro carregamento para não resetar a escolha da pessoa a cada atualização da tela); seletor de ano (PopupMenuButton) na AppBar, com os anos calculados a partir das viagens cadastradas; lista filtrada pelo ano selecionado, com uma mensagem própria ('Nenhuma viagem em <ano>') quando o ano escolhido não tem viagens, distinta da mensagem de 'nenhuma viagem cadastrada' (quando não há viagens de jeito nenhum)."
+    ]
   }
 ]
