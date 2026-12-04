@@ -157,6 +157,40 @@ class _DespesasScreenState extends State<DespesasScreen> {
     }
   }
 
+  Future<void> _exportarXlsx() async {
+    if (_despesasFiltradas.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Não há despesas para exportar'),
+          backgroundColor: Colors.red));
+      return;
+    }
+    setState(() => _exportando = true);
+    try {
+      final bytes = gerarXlsxDespesas(_despesasFiltradas, _moedaAtual);
+      final nomeViagem = sanitizarNomeArquivo(_viagemSelecionada?.nome ?? 'viagem');
+      final caminho =
+          '$_idUsuario/exportacoes/despesas_${nomeViagem}_${DateTime.now().millisecondsSinceEpoch}.xlsx';
+      final url = await StorageService().upload(
+        caminho,
+        bytes,
+        contentType:
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      );
+      setState(() => _exportando = false);
+      if (mounted) _mostrarLinkExportacao(url);
+    } catch (e) {
+      // ignore: avoid_print
+      print('Erro ao exportar despesas em Excel: $e');
+      setState(() => _exportando = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(
+                'Erro ao gerar exportação: ${e.toString().replaceFirst('Exception: ', '')}'),
+            backgroundColor: Colors.red));
+      }
+    }
+  }
+
   Future<void> _exportarPdf() async {
     if (!_premium) {
       _mostrarUpsellPremium();
@@ -750,12 +784,17 @@ class _DespesasScreenState extends State<DespesasScreen> {
                   tooltip: 'Exportar despesas',
                   onSelected: (opcao) {
                     if (opcao == 'csv') _exportar();
+                    if (opcao == 'xlsx') _exportarXlsx();
                     if (opcao == 'pdf') _exportarPdf();
                   },
                   itemBuilder: (ctx) => [
                     const PopupMenuItem(
                       value: 'csv',
                       child: Text('Exportar em CSV'),
+                    ),
+                    const PopupMenuItem(
+                      value: 'xlsx',
+                      child: Text('Exportar em Excel (.xlsx)'),
                     ),
                     PopupMenuItem(
                       value: 'pdf',

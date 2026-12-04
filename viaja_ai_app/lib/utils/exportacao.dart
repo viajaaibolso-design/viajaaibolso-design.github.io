@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import '../models/despesa.dart';
+import 'package:excel/excel.dart';
 
 /// DEF-03: o nome da chave de um arquivo no Supabase Storage só aceita
 /// caracteres seguros (ASCII), mas o nome da viagem digitado pelo
@@ -91,6 +92,56 @@ String gerarCsvDespesas(List<Despesa> despesas, String moedaLocal) {
   return linhas.toString();
 }
 
+
+/// RF23 (v27) — Gera um Excel (.xlsx) de verdade a partir das despesas,
+/// com os mesmos dados do CSV acima.
+///
+/// Criada depois de um relato de "caracteres especiais bugados" no CSV
+/// exportado: testando direto (uma despesa nova com acento, exportando
+/// e conferindo os bytes do arquivo que realmente fica salvo no
+/// Storage), o CSV em si estava correto — BOM + UTF-8 intactos, acentos
+/// certos. O problema é o app Google Planilhas no celular: ao abrir um
+/// .csv local, ele não respeita a marca BOM de UTF-8 (diferente da
+/// versão web do Google Planilhas) e arrisca mostrar "ç" como "Ã§" etc.
+/// Um .xlsx não tem essa ambiguidade — o texto fica guardado como UTF-8
+/// dentro do XML do próprio arquivo, então não há nada para "adivinhar"
+/// na hora de abrir, em nenhum app.
+Uint8List gerarXlsxDespesas(List<Despesa> despesas, String moedaLocal) {
+  final excel = Excel.createExcel();
+  const nomeAba = 'Despesas';
+  excel.rename(excel.getDefaultSheet()!, nomeAba);
+  final sheet = excel[nomeAba];
+
+  sheet.appendRow([
+    TextCellValue('Data'),
+    TextCellValue('Descrição'),
+    TextCellValue('Categoria'),
+    TextCellValue('Forma de pagamento'),
+    TextCellValue('Valor ($moedaLocal)'),
+  ]);
+
+  for (final d in despesas) {
+    sheet.appendRow([
+      TextCellValue(d.data),
+      TextCellValue(d.descricao),
+      TextCellValue(d.categoria ?? ''),
+      TextCellValue(d.formaPagamento),
+      DoubleCellValue(d.valor),
+    ]);
+  }
+
+  final total = despesas.fold<double>(0, (soma, d) => soma + d.valor);
+  sheet.appendRow([
+    TextCellValue('Total'),
+    TextCellValue(''),
+    TextCellValue(''),
+    TextCellValue(''),
+    DoubleCellValue(total),
+  ]);
+
+  final bytes = excel.save();
+  return Uint8List.fromList(bytes ?? <int>[]);
+}
 
 /// Exportação em PDF (recurso Premium, v8) — mesma informação do CSV
 /// (RF23), só que formatada como relatório para imprimir/anexar numa
