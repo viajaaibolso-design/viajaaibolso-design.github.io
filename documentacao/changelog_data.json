@@ -271,5 +271,22 @@
       "lib/screens/despesas_screen.dart: seletor de data da despesa limitado ao período (data_inicio/data_fim) da viagem selecionada.",
       "lib/screens/chat_screen.dart: mesmo alerta de data no passado e mesmo bloqueio de orçamento negativo aplicados à entrevista de planejamento do Agente de vIAgens, para manter a regra consistente em todo o app."
     ]
+  },
+  {
+    "versao": "21",
+    "data": "04/12/2026",
+    "titulo": "Conta Premium (simulada): limite de 2 aparelhos, IA ilimitada, exportação em PDF e viagens compartilhadas",
+    "resumo": "A pedido do usuário, foi implementada uma camada de conta Premium no app. Nesta versão, o Premium é simulado: não há cobrança real nem integração com gateway de pagamento — o próprio usuário ativa ou desativa o plano manualmente na tela de Perfil, o que já é suficiente para demonstrar a diferenciação de plano gratuito/premium no produto neste momento do TCC. Quatro diferenciais foram implementados. Primeiro, limite de aparelhos simultâneos: contas gratuitas podem estar logadas em 1 aparelho por vez e contas Premium em até 2; ao exceder o limite, a sessão mais antiga é encerrada automaticamente (o aparelho derrubado recebe um aviso e é levado de volta à tela de login). Segundo, uso do Agente de vIAgens: contas gratuitas têm um limite de 15 mensagens por mês, enquanto contas Premium têm uso ilimitado. Terceiro, exportação de despesas em PDF (além do CSV já existente), exclusiva do Premium. Quarto, viagens compartilhadas/colaborativas: o dono de uma viagem Premium pode convidar outro usuário já cadastrado no app (pelo e-mail) para ver e registrar despesas naquela viagem; quem é convidado não precisa ser Premium para participar.",
+    "mudancas": [
+      "supabase/migracao_v8.sql (nova): coluna profiles.premium; tabela sessoes_ativas e função registrar_sessao (RPC) que aplica o limite de 1/2 aparelhos e derruba a sessão mais antiga; função contar_mensagens_mes (RPC) para o limite de uso do Agente de vIAgens; tabela viagem_membros e novas políticas de RLS em viagens/despesas para viagens compartilhadas; dashboard_fase1 atualizada para incluir viagens em que o usuário é apenas membro.",
+      "supabase/functions/convidar-viagem/index.ts (nova Edge Function): recebe o e-mail a convidar, confirma que quem chama é dono da viagem e é Premium, localiza o usuário convidado pelo e-mail (via service role key, já que a RLS de profiles não permite essa busca direto do app) e registra o convite em viagem_membros.",
+      "lib/services/sessao_service.dart (novo): gera e guarda um identificador do aparelho (SharedPreferences), registra/atualiza a sessão a cada login e periodicamente (heartbeat de 45s), e informa se a sessão ainda está ativa.",
+      "lib/screens/splash_screen.dart, login_screen.dart, main_screen.dart: registram a sessão do aparelho no login/retomada e iniciam o heartbeat; ao perceber que a sessão foi encerrada por outro aparelho, mostram um aviso e devolvem o usuário à tela de login.",
+      "lib/screens/perfil_screen.dart: nova opção 'Premium' com tela para ativar/desativar o plano e ver os aparelhos conectados no momento.",
+      "lib/services/chat_service.dart: limite de 15 mensagens/mês para contas gratuitas (contar_mensagens_mes), sem limite para Premium.",
+      "lib/utils/exportacao.dart, lib/screens/despesas_screen.dart: exportação de despesas em PDF (pacote pdf), exclusiva do Premium — contas gratuitas veem um aviso explicando o recurso.",
+      "lib/services/viagem_service.dart, lib/screens/viagens_screen.dart: convite para viagem compartilhada (exclusivo do dono Premium), selo 'Compartilhada com você' para quem foi convidado, e ocultação das ações de editar/excluir/convidar para quem não é o dono.",
+      "lib/models/usuario.dart, lib/services/auth_service.dart, pubspec.yaml: campo premium no modelo de usuário, função para ativar/desativar o plano, e as novas dependências shared_preferences e pdf."
+    ]
   }
 ]
