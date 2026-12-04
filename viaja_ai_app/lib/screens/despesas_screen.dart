@@ -514,9 +514,38 @@ class _DespesasScreenState extends State<DespesasScreen> {
                         children: [
                           TextButton.icon(
                             onPressed: () async {
+                              // Deixa escolher entre tirar a foto na hora
+                              // (pede permissão de câmera do aparelho) ou
+                              // anexar uma imagem já existente da galeria.
+                              final fonte = await showModalBottomSheet<
+                                  ImageSource>(
+                                context: context,
+                                builder: (ctx) => SafeArea(
+                                  child: Wrap(
+                                    children: [
+                                      ListTile(
+                                        leading: const Icon(
+                                            Icons.photo_camera_outlined),
+                                        title: const Text('Tirar foto'),
+                                        onTap: () => Navigator.pop(
+                                            ctx, ImageSource.camera),
+                                      ),
+                                      ListTile(
+                                        leading: const Icon(
+                                            Icons.photo_library_outlined),
+                                        title:
+                                            const Text('Escolher da galeria'),
+                                        onTap: () => Navigator.pop(
+                                            ctx, ImageSource.gallery),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                              if (fonte == null) return;
                               final picker = ImagePicker();
                               final arquivo = await picker.pickImage(
-                                source: ImageSource.gallery,
+                                source: fonte,
                                 maxWidth: 1000,
                                 maxHeight: 1000,
                                 imageQuality: 70,
