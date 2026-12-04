@@ -297,5 +297,16 @@
     "mudancas": [
       "lib/screens/viagens_screen.dart: novo campo _anoFiltro (padrão: ano atual, só definido no primeiro carregamento para não resetar a escolha da pessoa a cada atualização da tela); seletor de ano (PopupMenuButton) na AppBar, com os anos calculados a partir das viagens cadastradas; lista filtrada pelo ano selecionado, com uma mensagem própria ('Nenhuma viagem em <ano>') quando o ano escolhido não tem viagens, distinta da mensagem de 'nenhuma viagem cadastrada' (quando não há viagens de jeito nenhum)."
     ]
+  },
+  {
+    "versao": "23",
+    "data": "04/12/2026",
+    "titulo": "Apagar conversa com o Agente de vIAgens (Premium) + preço do plano no demonstrativo",
+    "resumo": "A pedido do usuário, foi adicionada a opção de apagar o histórico de conversa com o Agente de vIAgens e começar do zero — recurso exclusivo do plano Premium, no mesmo padrão dos outros diferenciais pagos já existentes (exportação em PDF, viagens compartilhadas). Também foi adicionado o preço simulado do plano Premium (R$ 12,90/mês) no demonstrativo exibido na tela de Perfil, já que até então o botão de ativar/desativar não mostrava nenhum valor.",
+    "mudancas": [
+      "lib/services/chat_service.dart: novo método excluirConversaAtual(), que apaga a conversa atual (e, em cascata, todas as mensagens dela) — bloqueado para contas gratuitas (mesma checagem de Premium já usada no limite mensal de mensagens).",
+      "lib/screens/chat_screen.dart: novo botão 'Apagar conversa' na barra superior do Agente de vIAgens, com cadeado indicando que é recurso Premium quando a conta é gratuita; pede confirmação antes de apagar (ação irreversível) e recomeça uma conversa vazia em seguida.",
+      "lib/screens/perfil_screen.dart: o demonstrativo do Premium (tela Perfil → Premium) agora mostra 'R$ 12,90/mês' para quem ainda não é Premium, e a lista de benefícios do plano passou a citar também o novo recurso de apagar o histórico do Agente de vIAgens."
+    ]
   }
 ]
