@@ -329,5 +329,14 @@
       "NOVO supabase/migracao_v9.sql (precisa ser rodada manualmente no SQL Editor do Supabase -- ver instrucoes no proprio arquivo): cria as funcoes eh_dono_da_viagem()/eh_membro_da_viagem() (SECURITY DEFINER, nao reaplicam RLS) e reescreve as 4 politicas de RLS afetadas (em viagem_membros, viagens e despesas) para usarem essas funcoes em vez de se consultarem uma a outra diretamente, o que causava a recursao infinita.",
       "lib/screens/viagens_screen.dart: corrige um campo que era \"late final\" e quebrava com LateInitializationError (sem nenhum aviso visivel) na segunda vez que a lista de viagens recarregava; a tela agora tambem mostra uma mensagem de erro real + botao \"Tentar novamente\" quando o carregamento falha, em vez de parecer que nao ha viagens cadastradas."
     ]
+  },
+  {
+    "versao": "26",
+    "data": "04/12/2026",
+    "titulo": "Tirar foto do comprovante de despesa direto pela camera",
+    "resumo": "A pedido do usuario, o botao de anexar comprovante na tela de Despesas agora oferece a opcao de tirar a foto na hora, usando a camera do aparelho (alem de continuar podendo escolher uma imagem ja existente da galeria). Ao escolher \"Tirar foto\", o navegador pede a permissao de camera quando necessario.",
+    "mudancas": [
+      "lib/screens/despesas_screen.dart: o botao \"Anexar/Trocar\" comprovante agora abre uma escolha (\"Tirar foto\" ou \"Escolher da galeria\") antes de chamar o ImagePicker, usando ImageSource.camera ou ImageSource.gallery conforme a escolha."
+    ]
   }
 ]
