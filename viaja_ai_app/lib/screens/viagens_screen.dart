@@ -21,6 +21,12 @@ class _ViagensScreenState extends State<ViagensScreen> {
   late final String _idUsuario;
   String? _viagemAtivaId;
 
+  // Filtro por ano (v9): evita uma lista gigante com viagens de todos os
+  // anos misturadas. null = "Todos os anos". Só define o padrão (ano
+  // atual) no primeiro carregamento — um refresh/edição não deve
+  // resetar o filtro que a pessoa escolheu.
+  int? _anoFiltro;
+
   @override
   void initState() {
     super.initState();
@@ -37,6 +43,7 @@ class _ViagensScreenState extends State<ViagensScreen> {
         _viagens = lista;
         _viagemAtivaId = perfil.viagemAtivaId;
         _premium = perfil.premium;
+        _anoFiltro ??= DateTime.now().year;
         _loading = false;
       });
     } catch (_) {
@@ -180,6 +187,30 @@ class _ViagensScreenState extends State<ViagensScreen> {
     }
   }
 
+  /// Ano da data de início de uma viagem (formato 'YYYY-MM-DD' vindo do
+  /// Postgres) — null se a data vier vazia/inválida.
+  int? _anoDe(String data) {
+    try {
+      return DateTime.parse(data).year;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Anos que aparecem no seletor do filtro: todo ano com pelo menos uma
+  /// viagem, mais o ano atual (garante que ele sempre apareça como opção,
+  /// mesmo sem nenhuma viagem cadastrada ainda nele), do mais recente
+  /// para o mais antigo.
+  List<int> _anosDisponiveis() {
+    final anos = <int>{DateTime.now().year};
+    for (final v in _viagens) {
+      final ano = _anoDe(v.dataInicio);
+      if (ano != null) anos.add(ano);
+    }
+    final lista = anos.toList()..sort((a, b) => b.compareTo(a));
+    return lista;
+  }
+
   Widget _buildFotoViagem(Viagem v) {
     if (v.fotoUrl != null && v.fotoUrl!.isNotEmpty) {
       return Image.network(
@@ -230,6 +261,41 @@ class _ViagensScreenState extends State<ViagensScreen> {
         backgroundColor: Colors.white,
         foregroundColor: kTextDark,
         elevation: 0,
+        actions: [
+          PopupMenuButton<int?>(
+            tooltip: 'Filtrar por ano',
+            initialValue: _anoFiltro,
+            onSelected: (ano) => setState(() => _anoFiltro = ano),
+            itemBuilder: (ctx) => [
+              const PopupMenuItem<int?>(
+                  value: null, child: Text('Todos os anos')),
+              const PopupMenuDivider(),
+              ..._anosDisponiveis().map(
+                (ano) => PopupMenuItem<int?>(
+                  value: ano,
+                  child: Text('$ano'),
+                ),
+              ),
+            ],
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.calendar_month,
+                      size: 18, color: kTextDark),
+                  const SizedBox(width: 4),
+                  Text(
+                    _anoFiltro?.toString() ?? 'Todos',
+                    style: const TextStyle(
+                        color: kTextDark, fontWeight: FontWeight.w600),
+                  ),
+                  const Icon(Icons.arrow_drop_down, color: kTextDark),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
       body: _loading
           ? const Center(
@@ -246,13 +312,39 @@ class _ViagensScreenState extends State<ViagensScreen> {
                     ],
                   ),
                 )
-              : RefreshIndicator(
-                  onRefresh: _carregar,
-                  child: ListView.builder(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: _viagens.length,
-                    itemBuilder: (ctx, i) {
-                      final v = _viagens[i];
+              : Builder(builder: (context) {
+                  final viagensFiltradas = _anoFiltro == null
+                      ? _viagens
+                      : _viagens
+                          .where((v) => _anoDe(v.dataInicio) == _anoFiltro)
+                          .toList();
+
+                  if (viagensFiltradas.isEmpty) {
+                    return Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.event_busy,
+                              size: 60, color: kTextGrey),
+                          const SizedBox(height: 12),
+                          Text('Nenhuma viagem em $_anoFiltro',
+                              style: const TextStyle(color: kTextGrey)),
+                          const SizedBox(height: 4),
+                          const Text('Toque no ano no topo para ver outro período',
+                              style:
+                                  TextStyle(color: kTextGrey, fontSize: 12)),
+                        ],
+                      ),
+                    );
+                  }
+
+                  return RefreshIndicator(
+                    onRefresh: _carregar,
+                    child: ListView.builder(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: viagensFiltradas.length,
+                      itemBuilder: (ctx, i) {
+                        final v = viagensFiltradas[i];
                       final ativa = _viagemAtivaId == v.idViagem;
                       final souDono = v.idUsuario == _idUsuario;
                       return Container(
@@ -422,10 +514,11 @@ class _ViagensScreenState extends State<ViagensScreen> {
                             ),
                           ],
                         ),
-                      );
-                    },
-                  ),
-                ),
+                          );
+                      },
+                    ),
+                  );
+                }),
       floatingActionButton: FloatingActionButton(
         onPressed: () async {
           await Navigator.push(
