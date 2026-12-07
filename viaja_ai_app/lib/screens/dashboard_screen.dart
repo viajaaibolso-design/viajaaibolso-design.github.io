@@ -145,6 +145,138 @@ class _DashboardScreenState extends State<DashboardScreen> {
     await _atualizarConversao();
   }
 
+  // RF: notificacoes simples, geradas na hora a partir do que o dashboard
+  // ja sabe (sem tabela/backend novo -- é so uma demonstracao do sino).
+  List<Map<String, dynamic>> _gerarNotificacoes(
+      Map<String, dynamic>? viagem, Map<String, dynamic>? gastosHoje) {
+    final notificacoes = <Map<String, dynamic>>[];
+
+    if (viagem != null && viagem['id'] != null) {
+      final destino = (viagem['destino'] as String?)?.trim();
+      final nomeViagem = (destino != null && destino.isNotEmpty)
+          ? destino
+          : ((viagem['nome'] as String?) ?? 'sua viagem');
+      final percentual = viagem['percentual_gasto'] ?? 0;
+      final hoje = DateTime.now();
+      final hojeData = DateTime(hoje.year, hoje.month, hoje.day);
+
+      if (percentual is num && percentual > 100) {
+        notificacoes.add({
+          'icone': Icons.warning_amber_rounded,
+          'cor': kAlertRust,
+          'texto': 'Você estourou o orçamento de $nomeViagem.',
+        });
+      } else if (percentual is num && percentual >= 80) {
+        notificacoes.add({
+          'icone': Icons.pie_chart_outline,
+          'cor': kPrimaryColor,
+          'texto':
+              'Você já usou ${percentual.toStringAsFixed(0)}% do orçamento de $nomeViagem.',
+        });
+      }
+
+      final dataInicioStr = viagem['data_inicio'] as String?;
+      if (dataInicioStr != null && dataInicioStr.isNotEmpty) {
+        try {
+          final inicio = DateTime.parse(dataInicioStr);
+          final dias = inicio.difference(hojeData).inDays;
+          if (dias > 0 && dias <= 3) {
+            notificacoes.add({
+              'icone': Icons.flight_takeoff,
+              'cor': kPrimaryColor,
+              'texto': dias == 1
+                  ? 'Sua viagem a $nomeViagem começa amanhã!'
+                  : 'Sua viagem a $nomeViagem começa em $dias dias!',
+            });
+          }
+        } catch (_) {}
+      }
+
+      final dataFimStr = viagem['data_fim'] as String?;
+      if (dataFimStr != null && dataFimStr.isNotEmpty) {
+        try {
+          final fim = DateTime.parse(dataFimStr);
+          final dias = fim.difference(hojeData).inDays;
+          if (dias >= 0 && dias <= 2) {
+            notificacoes.add({
+              'icone': Icons.flight_land,
+              'cor': kPrimaryColor,
+              'texto': dias == 0
+                  ? 'Sua viagem a $nomeViagem termina hoje.'
+                  : 'Sua viagem a $nomeViagem termina em $dias dias.',
+            });
+          }
+        } catch (_) {}
+      }
+
+      final qtdHoje = (gastosHoje?['quantidade'] ?? 0) as int;
+      if (qtdHoje == 0) {
+        notificacoes.add({
+          'icone': Icons.edit_note,
+          'cor': kTextGrey,
+          'texto': 'Você ainda não registrou nenhuma despesa hoje.',
+        });
+      }
+    } else {
+      notificacoes.add({
+        'icone': Icons.card_travel,
+        'cor': kPrimaryColor,
+        'texto': 'Cadastre uma viagem para começar a acompanhar seus gastos.',
+      });
+    }
+
+    return notificacoes;
+  }
+
+  void _mostrarNotificacoes(List<Map<String, dynamic>> notificacoes) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Notificações',
+                    style:
+                        TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 16),
+                if (notificacoes.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 20),
+                    child: Text('Nenhuma notificação no momento.',
+                        style: TextStyle(color: kTextGrey)),
+                  )
+                else
+                  ...notificacoes.map((n) => Padding(
+                        padding: const EdgeInsets.only(bottom: 14),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(n['icone'] as IconData,
+                                color: n['cor'] as Color, size: 22),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(n['texto'] as String,
+                                  style: const TextStyle(fontSize: 14)),
+                            ),
+                          ],
+                        ),
+                      )),
+                const SizedBox(height: 4),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final viagem = _dashboard?['viagem_ativa'];
@@ -155,6 +287,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final moedaLocal = viagem?['moeda_local'] as String? ?? 'BRL';
     final percentual = (viagem?['percentual_gasto'] ?? 0);
     final estourouOrcamento = percentual is num && percentual > 100;
+    final notificacoes = _gerarNotificacoes(viagem, gastosHoje);
 
     return Scaffold(
       backgroundColor: kBackground,
@@ -183,8 +316,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   style: TextStyle(color: kTextGrey)),
                             ],
                           ),
-                          const Icon(Icons.notifications_outlined,
-                              color: kTextGrey),
+                          GestureDetector(
+                            onTap: () => _mostrarNotificacoes(notificacoes),
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                const Icon(Icons.notifications_outlined,
+                                    color: kTextGrey),
+                                if (notificacoes.isNotEmpty)
+                                  Positioned(
+                                    right: -1,
+                                    top: -1,
+                                    child: Container(
+                                      width: 9,
+                                      height: 9,
+                                      decoration: const BoxDecoration(
+                                        color: kAlertRust,
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 20),
