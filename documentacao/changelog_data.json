@@ -370,5 +370,15 @@
     "mudancas": [
       "web/favicon.png, web/icons/Icon-192.png, Icon-512.png, Icon-maskable-192.png, Icon-maskable-512.png e assets/images/logo_icon.png: nova versao recortada da mesma arte, sem a margem escura ao redor."
     ]
+  },
+  {
+    "versao": "30",
+    "data": "07/12/2026",
+    "titulo": "Remove de vez os cantos escuros do icone do app",
+    "resumo": "A correcao da versao 29 ainda deixava triangulos escuros visiveis nos quatro cantos do icone: o recorte era um quadrado reto sobre uma arte com cantos bem arredondados, entao as pontas do quadrado reto sobravam com a cor de fundo escura. Agora o recorte usa uma mascara com cantos arredondados e transparencia real, preenchendo a imagem ate a borda sem nenhuma sobra escura nos cantos. Os icones do tipo maskable (usados pelo Android para aplicar sua propria mascara) continuam usando o fundo original solido, como exige o padrao de icones maskable do PWA.",
+    "mudancas": [
+      "web/favicon.png, web/icons/Icon-192.png, Icon-512.png e assets/images/logo_icon.png: recorte com mascara alpha arredondada, cantos totalmente transparentes, sem triangulos escuros.",
+      "web/icons/Icon-maskable-192.png e Icon-maskable-512.png: mantido o fundo original completo (sem transparencia), conforme exigido pela especificacao de icones maskable do PWA."
+    ]
   }
 ]
