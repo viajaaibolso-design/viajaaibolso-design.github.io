@@ -399,5 +399,14 @@
     "mudancas": [
       "lib/screens/dashboard_screen.dart: aumenta o anel circular de 70 para 78px e limita a area do texto (gasto/saldo/%) a uma largura fixa de 58px dentro do FittedBox, evitando que valores grandes sejam cortados pelo anel."
     ]
+  },
+  {
+    "versao": "33",
+    "data": "07/12/2026",
+    "titulo": "Sino de notificacoes simples na tela Inicio (demonstrativo)",
+    "resumo": "O sino no topo da tela Inicio nao tinha nenhuma funcao ate entao. Agora ele gera, na hora em que a tela carrega, uma lista simples de avisos a partir do que o dashboard ja sabe sobre a viagem ativa do usuario -- sem nenhuma tabela ou backend novo, e uma demonstracao do recurso. Tocar no sino abre uma lista com os avisos atuais, e aparece uma bolinha vermelha no icone quando ha pelo menos um aviso.",
+    "mudancas": [
+      "lib/screens/dashboard_screen.dart: novo metodo que gera avisos (orcamento perto do limite ou estourado, viagem comecando ou terminando em breve, nenhuma despesa registrada no dia, ou nenhuma viagem ativa) e exibe numa lista ao tocar no sino, com indicador visual quando ha avisos."
+    ]
   }
 ]
