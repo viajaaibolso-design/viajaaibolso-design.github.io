@@ -390,5 +390,14 @@
       "web/favicon.png, web/icons/Icon-192.png, Icon-512.png e assets/images/logo_icon.png: nova arte sem transparencia, fundo reconstruido sem a sombra/brilho do cartao original, preenchendo 100% do quadrado.",
       "web/icons/Icon-maskable-192.png e Icon-maskable-512.png: mantido o fundo original completo, conforme exigido pela especificacao de icones maskable do PWA."
     ]
+  },
+  {
+    "versao": "32",
+    "data": "07/12/2026",
+    "titulo": "Corrige corte de valores grandes no indicador circular do Inicio",
+    "resumo": "No card \"Resumo da sua viagem\" (tela Inicio), quando o valor gasto, o saldo ou o orcamento era um numero grande, o texto dentro do anel circular podia ficar maior que a area visivel do anel e o ultimo digito aparecia cortado/sobreposto pelo anel. Agora o anel ficou um pouco maior e o texto fica dentro de uma area com largura fixa menor que o diametro interno do anel, entao a fonte sempre encolhe o suficiente para caber por inteiro, nao importa quantos digitos o valor tenha.",
+    "mudancas": [
+      "lib/screens/dashboard_screen.dart: aumenta o anel circular de 70 para 78px e limita a area do texto (gasto/saldo/%) a uma largura fixa de 58px dentro do FittedBox, evitando que valores grandes sejam cortados pelo anel."
+    ]
   }
 ]
