@@ -258,8 +258,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                           alignment: Alignment.center,
                                           children: [
                                             SizedBox(
-                                              width: 70,
-                                              height: 70,
+                                              width: 78,
+                                              height: 78,
                                               child: CircularProgressIndicator(
                                                 value: ((viagem[
                                                                 'percentual_gasto'] ??
@@ -275,23 +275,35 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                             Padding(
                                               padding:
                                                   const EdgeInsets.symmetric(
-                                                      horizontal: 4),
-                                              child: FittedBox(
-                                                fit: BoxFit.scaleDown,
-                                                child: Text(
-                                                  _mostrarSaldoReal
-                                                      ? formatarMoeda(
-                                                          ((viagem['orcamento'] ??
-                                                                      0) -
-                                                                  (viagem['total_gasto'] ??
-                                                                      0))
-                                                              .toDouble(),
-                                                          moedaLocal)
-                                                      : '${viagem['percentual_gasto'] ?? 0}%',
-                                                  style: const TextStyle(
-                                                      color: Colors.white,
-                                                      fontWeight:
-                                                          FontWeight.bold),
+                                                      horizontal: 6),
+                                              child: SizedBox(
+                                                // largura fixa menor que o
+                                                // diametro interno do anel,
+                                                // para o FittedBox sempre ter
+                                                // um limite para encolher o
+                                                // texto (evita cortar valores
+                                                // grandes, RF: otimizacao do
+                                                // indicador circular).
+                                                width: 58,
+                                                child: FittedBox(
+                                                  fit: BoxFit.scaleDown,
+                                                  child: Text(
+                                                    _mostrarSaldoReal
+                                                        ? formatarMoeda(
+                                                            ((viagem['orcamento'] ??
+                                                                        0) -
+                                                                    (viagem['total_gasto'] ??
+                                                                        0))
+                                                                .toDouble(),
+                                                            moedaLocal)
+                                                        : '${viagem['percentual_gasto'] ?? 0}%',
+                                                    maxLines: 1,
+                                                    softWrap: false,
+                                                    style: const TextStyle(
+                                                        color: Colors.white,
+                                                        fontWeight:
+                                                            FontWeight.bold),
+                                                  ),
                                                 ),
                                               ),
                                             ),
