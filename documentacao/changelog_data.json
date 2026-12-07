@@ -361,5 +361,14 @@
       "lib/screens/sobre_screen.dart: remove o paragrafo sobre o projeto ser prototipo de TCC do curso de Analise e Desenvolvimento de Sistemas.",
       "Remove 3 arquivos de icone duplicados (sufixo -1) sem uso, deixados por uma tentativa anterior de troca de logo."
     ]
+  },
+  {
+    "versao": "29",
+    "data": "07/12/2026",
+    "titulo": "Remove a borda escura do icone do app",
+    "resumo": "A pedido do usuario, corrige o enquadramento do icone aplicado na versao 28: a arte original tinha uma margem/fundo escuro ao redor do quadrado arredondado colorido, pensada para apresentacao, nao para ser o icone final. Isso criava um efeito de quadrado dentro de quadrado quando o app ou o sistema arredondava os cantos por cima. Agora o icone e recortado para usar so o quadrado colorido, preenchendo a borda, igual ao padrao ja usado antes no projeto.",
+    "mudancas": [
+      "web/favicon.png, web/icons/Icon-192.png, Icon-512.png, Icon-maskable-192.png, Icon-maskable-512.png e assets/images/logo_icon.png: nova versao recortada da mesma arte, sem a margem escura ao redor."
+    ]
   }
 ]
