@@ -380,5 +380,15 @@
       "web/favicon.png, web/icons/Icon-192.png, Icon-512.png e assets/images/logo_icon.png: recorte com mascara alpha arredondada, cantos totalmente transparentes, sem triangulos escuros.",
       "web/icons/Icon-maskable-192.png e Icon-maskable-512.png: mantido o fundo original completo (sem transparencia), conforme exigido pela especificacao de icones maskable do PWA."
     ]
+  },
+  {
+    "versao": "31",
+    "data": "07/12/2026",
+    "titulo": "Icone do app sem transparencia, preenchendo 100% do espaco",
+    "resumo": "A correcao da versao 30 usava transparencia nos cantos para esconder a arte original (um cartao com sombra/brilho ao redor). Na pratica isso ainda deixava um residuo visivel desse brilho/sombra perto da borda, parecendo uma moldura escura quando o icone aparecia pequeno (tela de carregamento e Sobre o app). Agora o fundo foi reconstruido sem o plano e o texto, suavizado e reenquadrado usando so a parte limpa do degrade (sem a sombra do cartao original), e o aviao e o texto ViajAí_Bolso, em resolucao total, foram recompostos por cima. O resultado e uma imagem solida (sem nenhum canal de transparencia) que preenche o quadrado inteiro de ponta a ponta, sem nenhuma borda ou sombra visivel.",
+    "mudancas": [
+      "web/favicon.png, web/icons/Icon-192.png, Icon-512.png e assets/images/logo_icon.png: nova arte sem transparencia, fundo reconstruido sem a sombra/brilho do cartao original, preenchendo 100% do quadrado.",
+      "web/icons/Icon-maskable-192.png e Icon-maskable-512.png: mantido o fundo original completo, conforme exigido pela especificacao de icones maskable do PWA."
+    ]
   }
 ]
