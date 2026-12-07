@@ -349,5 +349,17 @@
       "lib/utils/exportacao.dart: nova funcao gerarXlsxDespesas() monta uma planilha Excel com as mesmas colunas do CSV (Data, Descricao, Categoria, Forma de pagamento, Valor) mais a linha de Total.",
       "lib/screens/despesas_screen.dart: novo metodo _exportarXlsx() e nova opcao \"Exportar em Excel (.xlsx)\" no menu de exportacao, ao lado de CSV e PDF."
     ]
+  },
+  {
+    "versao": "28",
+    "data": "07/12/2026",
+    "titulo": "Nova logo do app e remocao do texto de TCC em Sobre o app",
+    "resumo": "A pedido do usuario, o icone do ViajAi Bolso foi trocado novamente: favicon, os icones do PWA (em todos os tamanhos, incluindo as versoes maskable) e o logo usado nas telas de Splash e Sobre agora usam a nova arte (aviao com rota tracejada e o nome ViajAi_Bolso com cifrao no S). Tambem foi removido, a pedido do usuario, o paragrafo da tela Sobre o app que mencionava o projeto como prototipo de conclusao de curso/TCC.",
+    "mudancas": [
+      "web/favicon.png, web/icons/Icon-192.png, Icon-512.png, Icon-maskable-192.png, Icon-maskable-512.png: nova arte do icone em todos os tamanhos do manifest PWA.",
+      "assets/images/logo_icon.png: mesma nova arte, usada nas telas de Splash e Sobre o app dentro do proprio app.",
+      "lib/screens/sobre_screen.dart: remove o paragrafo sobre o projeto ser prototipo de TCC do curso de Analise e Desenvolvimento de Sistemas.",
+      "Remove 3 arquivos de icone duplicados (sufixo -1) sem uso, deixados por uma tentativa anterior de troca de logo."
+    ]
   }
 ]
