@@ -408,5 +408,14 @@
     "mudancas": [
       "lib/screens/dashboard_screen.dart: novo metodo que gera avisos (orcamento perto do limite ou estourado, viagem comecando ou terminando em breve, nenhuma despesa registrada no dia, ou nenhuma viagem ativa) e exibe numa lista ao tocar no sino, com indicador visual quando ha avisos."
     ]
+  },
+  {
+    "versao": "34",
+    "data": "09/12/2026",
+    "titulo": "Desativacao automatica de viagem fora do periodo de datas",
+    "resumo": "Antes, quando nenhuma viagem cadastrada estava dentro do periodo (entre data_inicio e data_fim), o dashboard caia de volta para a primeira viagem cadastrada e a exibia como se estivesse ativa, mesmo ja tendo terminado ha muito tempo (ou ainda nem tendo comecado). Agora uma viagem so e considerada ativa se a data de hoje estiver dentro do seu periodo. Se o usuario tinha escolhido manualmente uma viagem como ativa e ela saiu do periodo, ela e desativada automaticamente. Se nenhuma viagem estiver em andamento, a tela Inicio passa a exibir claramente a mensagem de que nao ha viagem ativa, em vez de mostrar dados de uma viagem encerrada ou futura.",
+    "mudancas": [
+      "lib/services/viagem_service.dart (DashboardService.getDashboard): remove o fallback para a primeira viagem da lista; aplica a checagem de periodo (data_inicio ate data_fim) tanto na viagem escolhida manualmente (RF14) quanto na deteccao automatica, e limpa viagem_ativa_id no perfil quando a escolha manual sai do periodo."
+    ]
   }
 ]
