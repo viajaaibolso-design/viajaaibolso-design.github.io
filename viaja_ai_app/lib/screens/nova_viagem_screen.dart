@@ -78,10 +78,25 @@ class _NovaViagemScreenState extends State<NovaViagemScreen> {
   }
 
   Future<void> _selecionarData(bool isInicio) async {
+    // RF: ao escolher a data de FIM, a data de início já selecionada (se
+    // houver) vira o limite mínimo selecionável no calendário, pra nunca
+    // deixar o usuário escolher um fim anterior ao início.
+    final limiteMinimo =
+        (!isInicio && _dataInicio != null) ? _dataInicio! : DateTime(2020);
+
+    DateTime dataInicial;
+    if (isInicio) {
+      dataInicial = _dataInicio ?? DateTime.now();
+    } else if (_dataFim != null && !_dataFim!.isBefore(limiteMinimo)) {
+      dataInicial = _dataFim!;
+    } else {
+      dataInicial = limiteMinimo;
+    }
+
     final data = await showDatePicker(
       context: context,
-      initialDate: DateTime.now(),
-      firstDate: DateTime(2020),
+      initialDate: dataInicial,
+      firstDate: limiteMinimo,
       lastDate: DateTime(2030),
       builder: (ctx, child) => Theme(
         data: Theme.of(ctx).copyWith(
@@ -118,6 +133,12 @@ class _NovaViagemScreenState extends State<NovaViagemScreen> {
       setState(() {
         if (isInicio) {
           _dataInicio = data;
+          // Se já havia uma data de fim escolhida e ela ficou anterior à
+          // nova data de início, empurra o fim junto -- a viagem nunca
+          // pode terminar antes de começar.
+          if (_dataFim != null && _dataFim!.isBefore(data)) {
+            _dataFim = data;
+          }
         } else {
           _dataFim = data;
         }

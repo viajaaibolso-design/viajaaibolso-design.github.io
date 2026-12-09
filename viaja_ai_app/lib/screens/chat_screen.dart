@@ -246,10 +246,26 @@ class _ChatScreenState extends State<ChatScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setStateModal) {
           Future<void> escolherData(bool inicio) async {
+            // Mesma regra da tela de cadastro de viagem: ao escolher o
+            // FIM, a data de início já selecionada vira o limite mínimo no
+            // calendário, pra nunca deixar o roteiro terminar antes de
+            // começar.
+            final limiteMinimo =
+                (!inicio && dataInicio != null) ? dataInicio! : DateTime(2020);
+
+            DateTime dataInicial;
+            if (inicio) {
+              dataInicial = dataInicio ?? DateTime.now();
+            } else if (dataFim != null && !dataFim!.isBefore(limiteMinimo)) {
+              dataInicial = dataFim!;
+            } else {
+              dataInicial = limiteMinimo;
+            }
+
             final data = await showDatePicker(
               context: ctx,
-              initialDate: (inicio ? dataInicio : dataFim) ?? DateTime.now(),
-              firstDate: DateTime(2020),
+              initialDate: dataInicial,
+              firstDate: limiteMinimo,
               lastDate: DateTime(2035),
               builder: (ctx, child) => Theme(
                 data: Theme.of(ctx)
@@ -285,6 +301,11 @@ class _ChatScreenState extends State<ChatScreen> {
             setStateModal(() {
               if (inicio) {
                 dataInicio = data;
+                // Se já havia um fim escolhido e ele ficou anterior ao
+                // novo início, empurra o fim junto.
+                if (dataFim != null && dataFim!.isBefore(data)) {
+                  dataFim = data;
+                }
               } else {
                 dataFim = data;
               }
