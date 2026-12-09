@@ -459,5 +459,18 @@
     "mudancas": [
       "lib/screens/viagens_screen.dart: troca o PopupMenuButton<int?> por PopupMenuButton<int>, usando um valor sentinela (0) para \"Todos os anos\" em vez de null, evitando a ambiguidade do Flutter entre selecao e cancelamento do menu."
     ]
+  },
+  {
+    "versao": "39",
+    "data": "09/12/2026",
+    "titulo": "Perfil da viagem com despesas embutidas (remove aba Despesas)",
+    "resumo": "Antes, tocar numa viagem em \"Minhas viagens\" nao fazia nada, e as despesas viviam numa aba propria no menu inferior (\"Despesas\"), com um seletor pra escolher qual viagem olhar -- precisando escolher a viagem de novo, mesmo depois de ja ter entrado nela na lista. Agora tocar na viagem abre o perfil dela (foto, destino, datas, orcamento) com as despesas daquela viagem ja embutidas na mesma tela: ver, adicionar, editar e exportar, sem precisar escolher de novo. A aba \"Despesas\" separada deixou de existir -- o menu inferior ficou com 4 abas (Inicio, Viagens, Agente, Perfil) -- e o botao \"Ver todas\" das despesas recentes no Inicio agora abre direto o perfil da viagem ativa.",
+    "mudancas": [
+      "lib/screens/viagem_detalhe_screen.dart (novo): perfil da viagem -- cabecalho com foto/dados/orcamento (mesmo conteudo que o card de Minhas Viagens) + a lista de despesas daquela viagem embutida (adicionar, editar, remover, filtrar por categoria, exportar em CSV/Excel/PDF), reaproveitando a logica que antes vivia em despesas_screen.dart.",
+      "lib/screens/viagens_screen.dart: o card da viagem agora responde ao toque (InkWell) e abre ViagemDetalheScreen; a lista recarrega ao voltar, pra refletir qualquer despesa ou edicao feita la dentro.",
+      "lib/screens/main_screen.dart: remove a aba \"Despesas\" do menu inferior (4 abas em vez de 5).",
+      "lib/screens/dashboard_screen.dart: o botao \"Ver todas\" das despesas recentes no Inicio busca a viagem ativa completa e abre o perfil dela, em vez de uma tela separada de despesas.",
+      "lib/screens/despesas_screen.dart: removido -- toda a logica util foi incorporada em viagem_detalhe_screen.dart."
+    ]
   }
 ]
