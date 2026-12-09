@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../constants.dart';
+import '../services/layout_preference_service.dart';
+import '../widgets/responsive_body.dart';
 import 'termos_screen.dart';
 
 /// RF30 — Tela de configurações gerais do app. Mantida enxuta: o que já
@@ -27,7 +29,8 @@ class _ConfiguracoesScreenState extends State<ConfiguracoesScreen> {
         foregroundColor: kTextDark,
         elevation: 0,
       ),
-      body: ListView(
+      body: ResponsiveBody(
+        child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
           Container(
@@ -46,6 +49,21 @@ class _ConfiguracoesScreenState extends State<ConfiguracoesScreen> {
                   onChanged: (v) => setState(() => _notificacoes = v),
                 ),
                 const Divider(height: 1),
+                ValueListenableBuilder<bool>(
+                  valueListenable: LayoutPreferenceService.telaCheia,
+                  builder: (context, telaCheia, _) => SwitchListTile(
+                    value: telaCheia,
+                    activeThumbColor: kPrimaryColor,
+                    title: const Text('Tela cheia no navegador'),
+                    subtitle: const Text(
+                        'Desligado: conteúdo compacto (recomendado -- '
+                        'mantém as fotos nítidas). Ligado: conteúdo '
+                        'esticado até a largura da janela.',
+                        style: TextStyle(fontSize: 12)),
+                    onChanged: (v) => LayoutPreferenceService.definir(v),
+                  ),
+                ),
+                const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.description_outlined,
                       color: kPrimaryColor),
@@ -61,6 +79,7 @@ class _ConfiguracoesScreenState extends State<ConfiguracoesScreen> {
             ),
           ),
         ],
+        ),
       ),
     );
   }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'constants.dart';
 import 'screens/splash_screen.dart';
+import 'services/layout_preference_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -9,6 +10,9 @@ Future<void> main() async {
     url: supabaseUrl,
     anonKey: supabaseAnonKey,
   );
+  // Carrega a preferência de layout (compacta/tela cheia) antes do
+  // primeiro frame, pra nunca piscar o modo errado por um instante.
+  await LayoutPreferenceService.carregar();
   runApp(const ViajaAiApp());
 }
 

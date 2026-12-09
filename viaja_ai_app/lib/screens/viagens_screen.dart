@@ -4,6 +4,7 @@ import '../constants.dart';
 import '../models/viagem.dart';
 import '../services/auth_service.dart';
 import '../services/viagem_service.dart';
+import '../services/layout_preference_service.dart';
 import '../utils/moedas.dart';
 import 'nova_viagem_screen.dart';
 
@@ -228,44 +229,56 @@ class _ViagensScreenState extends State<ViagensScreen> {
     return lista;
   }
 
+  // No modo "tela cheia" (LayoutPreferenceService) o card pode ficar
+  // bem mais largo que no modo compacto -- uma altura FIXA nesse caso
+  // faria o BoxFit.cover ampliar a foto bem além da resolução original
+  // e cortar a maior parte dela (o problema original da v36). Por isso
+  // aqui a altura vira proporcional à largura (AspectRatio) nesse modo;
+  // no modo compacto (padrão) continua a altura fixa de sempre, já
+  // testada e aprovada no mobile.
   Widget _buildFotoViagem(Viagem v) {
-    if (v.fotoUrl != null && v.fotoUrl!.isNotEmpty) {
-      return Image.network(
-        v.fotoUrl!,
-        height: 140,
-        width: double.infinity,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => _placeholderFoto(),
-        loadingBuilder: (context, child, progress) {
-          if (progress == null) return child;
-          return SizedBox(
-            height: 140,
-            child: Center(
-              child: CircularProgressIndicator(
-                color: kPrimaryColor,
-                value: progress.expectedTotalBytes != null
-                    ? progress.cumulativeBytesLoaded /
-                        progress.expectedTotalBytes!
-                    : null,
-              ),
-            ),
-          );
-        },
-      );
+    final conteudo = v.fotoUrl != null && v.fotoUrl!.isNotEmpty
+        ? Image.network(
+            v.fotoUrl!,
+            width: double.infinity,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => _placeholderFoto(semMoldura: true),
+            loadingBuilder: (context, child, progress) {
+              if (progress == null) return child;
+              return Center(
+                child: CircularProgressIndicator(
+                  color: kPrimaryColor,
+                  value: progress.expectedTotalBytes != null
+                      ? progress.cumulativeBytesLoaded /
+                          progress.expectedTotalBytes!
+                      : null,
+                ),
+              );
+            },
+          )
+        : _placeholderFoto(semMoldura: true);
+
+    if (LayoutPreferenceService.telaCheia.value) {
+      return AspectRatio(aspectRatio: 16 / 9, child: conteudo);
     }
-    return _placeholderFoto();
+    return SizedBox(height: 140, width: double.infinity, child: conteudo);
   }
 
-  Widget _placeholderFoto() {
-    return Container(
-      height: 140,
+  Widget _placeholderFoto({bool semMoldura = false}) {
+    final icone = const Center(
+      child: Icon(Icons.flight_takeoff, size: 52, color: kPrimaryColor),
+    );
+    final caixa = Container(
       decoration: BoxDecoration(
         color: kPrimaryColor.withValues(alpha: 0.15),
       ),
-      child: const Center(
-        child: Icon(Icons.flight_takeoff, size: 52, color: kPrimaryColor),
-      ),
+      child: icone,
     );
+    // Quando chamado de dentro de _buildFotoViagem (que já decide a
+    // altura/AspectRatio externamente), não aninha outra altura fixa
+    // aqui -- só quando usado isoladamente (fallback antigo).
+    if (semMoldura) return caixa;
+    return SizedBox(height: 140, width: double.infinity, child: caixa);
   }
 
   @override
