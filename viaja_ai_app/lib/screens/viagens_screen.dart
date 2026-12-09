@@ -7,6 +7,7 @@ import '../services/viagem_service.dart';
 import '../services/layout_preference_service.dart';
 import '../utils/moedas.dart';
 import 'nova_viagem_screen.dart';
+import 'viagem_detalhe_screen.dart';
 
 class ViagensScreen extends StatefulWidget {
   const ViagensScreen({super.key});
@@ -434,7 +435,32 @@ class _ViagensScreenState extends State<ViagensScreen> {
                             ),
                           ],
                         ),
-                        child: Column(
+                        // v39: tocar na viagem abre o perfil dela (foto,
+                        // dados e despesas -- ver viagem_detalhe_screen.dart)
+                        // em vez de não fazer nada como antes. ClipRRect
+                        // (não InkWell/Material puro) porque o card já tem
+                        // cantos arredondados -- sem o Clip, o efeito de
+                        // toque (splash/highlight) vazava quadrado por
+                        // cima dos cantos.
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(16),
+                          child: InkWell(
+                            onTap: () async {
+                              // O valor de retorno (bool?) só indica que a
+                              // viagem foi removida de dentro do perfil --
+                              // de qualquer forma, recarrega a lista:
+                              // tanto a remoção quanto uma edição ou uma
+                              // despesa nova/editada lá dentro podem ter
+                              // mudado o que aparece aqui (nome, foto,
+                              // gasto total, %).
+                              await Navigator.push<bool?>(
+                                  context,
+                                  MaterialPageRoute(
+                                      builder: (_) =>
+                                          ViagemDetalheScreen(viagem: v)));
+                              _carregar();
+                            },
+                            child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             // Foto
@@ -600,7 +626,9 @@ class _ViagensScreenState extends State<ViagensScreen> {
                             ),
                           ],
                         ),
-                          );
+                            ),
+                          ),
+                        );
                       },
                     ),
                   );

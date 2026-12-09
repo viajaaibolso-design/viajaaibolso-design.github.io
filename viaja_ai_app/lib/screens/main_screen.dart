@@ -5,7 +5,6 @@ import '../services/auth_service.dart';
 import '../services/sessao_service.dart';
 import 'dashboard_screen.dart';
 import 'viagens_screen.dart';
-import 'despesas_screen.dart';
 import 'chat_screen.dart';
 import 'perfil_screen.dart';
 import 'login_screen.dart';
@@ -21,10 +20,12 @@ class _MainScreenState extends State<MainScreen> {
   int _indiceAtual = 0;
   bool _sessaoEncerrada = false;
 
+  // v39: a aba "Despesas" separada deixou de existir -- agora as
+  // despesas aparecem embutidas no perfil de cada viagem, aberto ao
+  // tocar nela em "Viagens" (ver viagem_detalhe_screen.dart).
   final List<Widget> _telas = [
     const DashboardScreen(),
     const ViagensScreen(),
-    const DespesasScreen(),
     const ChatScreen(),
     const PerfilScreen(),
   ];
@@ -90,8 +91,6 @@ class _MainScreenState extends State<MainScreen> {
           BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Início'),
           BottomNavigationBarItem(
               icon: Icon(Icons.luggage), label: 'Viagens'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.receipt_long), label: 'Despesas'),
           BottomNavigationBarItem(
               icon: Icon(Icons.smart_toy_outlined), label: 'Agente'),
           BottomNavigationBarItem(

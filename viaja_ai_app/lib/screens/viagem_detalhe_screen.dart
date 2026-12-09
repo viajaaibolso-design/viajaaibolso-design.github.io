@@ -7,33 +7,49 @@ import 'package:image_picker/image_picker.dart';
 import '../constants.dart';
 import '../models/despesa.dart';
 import '../models/viagem.dart';
+import '../services/auth_service.dart';
 import '../services/viagem_service.dart';
 import '../services/storage_service.dart';
+import '../services/layout_preference_service.dart';
 import '../utils/moedas.dart';
 import '../utils/moeda_formatter.dart';
 import '../utils/exportacao.dart';
+import 'nova_viagem_screen.dart';
 
-class DespesasScreen extends StatefulWidget {
-  const DespesasScreen({super.key});
+/// Perfil da viagem (v39): antes, tocar numa viagem em "Minhas viagens"
+/// não fazia nada, e as despesas viviam numa aba própria no menu
+/// inferior com um seletor pra escolher qual viagem olhar. Agora tocar
+/// na viagem abre o perfil dela aqui -- com as despesas já filtradas
+/// pra essa viagem, sem precisar escolher de novo (ver
+/// viagens_screen.dart). A aba "Despesas" separada deixou de existir
+/// (ver main_screen.dart e dashboard_screen.dart).
+class ViagemDetalheScreen extends StatefulWidget {
+  final Viagem viagem;
+
+  const ViagemDetalheScreen({super.key, required this.viagem});
 
   @override
-  State<DespesasScreen> createState() => _DespesasScreenState();
+  State<ViagemDetalheScreen> createState() => _ViagemDetalheScreenState();
 }
 
-class _DespesasScreenState extends State<DespesasScreen> {
-  List<Viagem> _viagens = [];
+class _ViagemDetalheScreenState extends State<ViagemDetalheScreen> {
+  late Viagem _viagem;
+  late final String _idUsuario;
+  String? _viagemAtivaId;
+  bool _premium = false;
+  bool _souDono = false;
+
   List<Despesa> _despesas = [];
   List<Categoria> _categorias = [];
-  Viagem? _viagemSelecionada;
   String _filtroCategoria = 'Todas';
+
   bool _loading = true;
   bool _exportando = false;
-  bool _premium = false;
-  late final String _idUsuario;
 
   @override
   void initState() {
     super.initState();
+    _viagem = widget.viagem;
     _carregar();
   }
 
@@ -41,59 +57,233 @@ class _DespesasScreenState extends State<DespesasScreen> {
     setState(() => _loading = true);
     _idUsuario = Supabase.instance.client.auth.currentUser!.id;
     try {
-      final viagens = await ViagemService().listar(_idUsuario);
+      final perfil = await AuthService().getPerfil(_idUsuario);
       final categorias = await DespesaService().listarCategorias();
       setState(() {
-        _viagens = viagens;
+        _viagemAtivaId = perfil.viagemAtivaId;
+        _premium = perfil.premium;
+        _souDono = _viagem.idUsuario == _idUsuario;
         _categorias = categorias;
-        if (_viagemSelecionada == null && viagens.isNotEmpty) {
-          _viagemSelecionada = viagens.first;
-        }
         _loading = false;
       });
-      if (_viagemSelecionada != null) {
-        await _carregarDespesas();
-      }
-      _carregarPremium();
+      await _carregarDespesas();
     } catch (_) {
       setState(() => _loading = false);
     }
   }
 
-  // Exportação em PDF (v8) é recurso Premium — carrega o status à parte
-  // pra não atrasar o carregamento normal da tela caso essa consulta
-  // demore ou falhe.
-  Future<void> _carregarPremium() async {
-    try {
-      final perfil = await Supabase.instance.client
-          .from('profiles')
-          .select('premium')
-          .eq('id', _idUsuario)
-          .maybeSingle();
-      if (mounted) {
-        setState(() => _premium = (perfil?['premium'] as bool?) ?? false);
-      }
-    } catch (_) {}
-  }
-
   Future<void> _carregarDespesas() async {
-    if (_viagemSelecionada == null) return;
+    if (_viagem.idViagem == null) return;
     try {
-      final despesas =
-          await DespesaService().listar(_viagemSelecionada!.idViagem!);
-      setState(() => _despesas = despesas);
+      final despesas = await DespesaService().listar(_viagem.idViagem!);
+      if (mounted) setState(() => _despesas = despesas);
     } catch (_) {}
   }
 
-  List<Despesa> get _despesasFiltradas {
-    if (_filtroCategoria == 'Todas') return _despesas;
-    return _despesas.where((d) => d.categoria == _filtroCategoria).toList();
+  /// Atualiza o cabeçalho (gasto total, % do orçamento) depois de
+  /// adicionar/editar/remover uma despesa, ou de editar a viagem --
+  /// esses totais são calculados no banco (view "viagens_resumo"), não
+  /// no app, então precisam ser buscados de novo em vez de só recalcular
+  /// localmente.
+  Future<void> _recarregarViagem() async {
+    try {
+      final lista = await ViagemService().listar(_idUsuario);
+      final encontrada =
+          lista.where((v) => v.idViagem == _viagem.idViagem).toList();
+      if (encontrada.isEmpty) {
+        // A viagem não existe mais (removida por outro aparelho/pessoa
+        // com quem foi compartilhada) -- fecha a tela em vez de mostrar
+        // dados velhos de uma viagem que já era.
+        if (mounted) Navigator.pop(context, true);
+        return;
+      }
+      if (mounted) setState(() => _viagem = encontrada.first);
+    } catch (_) {}
   }
 
-  double get _totalFiltrado =>
-      _despesasFiltradas.fold(0, (soma, d) => soma + d.valor);
+  // ---------------------------------------------------------------
+  // Ações da viagem (favoritar, convidar, editar, remover) -- mesma
+  // lógica de viagens_screen.dart, só que operando em "_viagem" em vez
+  // de um item de lista.
+  // ---------------------------------------------------------------
 
-  String get _moedaAtual => _viagemSelecionada?.moedaLocal ?? 'BRL';
+  Future<void> _definirComoAtiva() async {
+    final novaAtiva =
+        _viagemAtivaId == _viagem.idViagem ? null : _viagem.idViagem;
+    final anterior = _viagemAtivaId;
+    setState(() => _viagemAtivaId = novaAtiva);
+    final ok = await ViagemService().definirViagemAtiva(_idUsuario, novaAtiva);
+    if (!mounted) return;
+    if (!ok) {
+      setState(() => _viagemAtivaId = anterior);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text(
+            'Não foi possível salvar: rode a migração v4 no Supabase (ver documentação)'),
+        backgroundColor: Colors.red,
+      ));
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(novaAtiva != null
+          ? '"${_viagem.nome}" definida como viagem ativa no dashboard'
+          : 'Viagem ativa voltou a ser escolhida automaticamente'),
+      backgroundColor: kPrimaryColor,
+    ));
+  }
+
+  Future<void> _convidar() async {
+    if (!_premium) {
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Recurso Premium'),
+          content: const Text(
+              'Viagens compartilhadas são exclusivas do plano Premium. '
+              'Ative o Premium em Perfil para convidar outras pessoas.'),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Entendi')),
+          ],
+        ),
+      );
+      return;
+    }
+
+    final emailCtrl = TextEditingController();
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Convidar para "${_viagem.nome}"'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+                'A pessoa precisa já ter uma conta no Viajaí Bolso. Ela '
+                'passa a ver e registrar despesas nesta viagem.'),
+            const SizedBox(height: 12),
+            TextField(
+              controller: emailCtrl,
+              keyboardType: TextInputType.emailAddress,
+              decoration: InputDecoration(
+                labelText: 'E-mail da pessoa',
+                border:
+                    OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Convidar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmar != true || emailCtrl.text.trim().isEmpty) return;
+    if (!mounted) return;
+
+    final resultado = await ViagemService()
+        .convidarParaViagem(_viagem.idViagem!, emailCtrl.text.trim());
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(resultado['mensagem'] ?? ''),
+      backgroundColor: resultado['code'] == 200 ? kPrimaryColor : Colors.red,
+    ));
+  }
+
+  Future<void> _editar() async {
+    await Navigator.push<String?>(context,
+        MaterialPageRoute(builder: (_) => NovaViagemScreen(viagem: _viagem)));
+    await _recarregarViagem();
+  }
+
+  Future<void> _confirmarRemocaoViagem() async {
+    final confirmado = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Remover Viagem'),
+        content: Text(
+            'Deseja remover "${_viagem.nome}"? Todas as despesas serão removidas.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child:
+                const Text('Remover', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+    if (confirmado != true) return;
+    try {
+      await ViagemService().remover(_viagem.idViagem!);
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(
+                'Não foi possível remover a viagem agora: ${e.toString().replaceFirst('Exception: ', '')}'),
+            backgroundColor: Colors.red));
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------
+  // Foto da viagem -- mesma lógica de viagens_screen.dart (AspectRatio
+  // no modo "tela cheia" pra não ampliar/cortar a foto além da
+  // resolução original; altura fixa no modo compacto).
+  // ---------------------------------------------------------------
+
+  Widget _buildFotoViagem() {
+    final conteudo = _viagem.fotoUrl != null && _viagem.fotoUrl!.isNotEmpty
+        ? Image.network(
+            _viagem.fotoUrl!,
+            width: double.infinity,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => _placeholderFoto(),
+            loadingBuilder: (context, child, progress) {
+              if (progress == null) return child;
+              return Center(
+                child: CircularProgressIndicator(
+                  color: kPrimaryColor,
+                  value: progress.expectedTotalBytes != null
+                      ? progress.cumulativeBytesLoaded /
+                          progress.expectedTotalBytes!
+                      : null,
+                ),
+              );
+            },
+          )
+        : _placeholderFoto();
+
+    if (LayoutPreferenceService.telaCheia.value) {
+      return AspectRatio(aspectRatio: 16 / 9, child: conteudo);
+    }
+    return SizedBox(height: 180, width: double.infinity, child: conteudo);
+  }
+
+  Widget _placeholderFoto() {
+    return Container(
+      decoration: BoxDecoration(color: kPrimaryColor.withValues(alpha: 0.15)),
+      child: const Center(
+        child: Icon(Icons.flight_takeoff, size: 60, color: kPrimaryColor),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------
+  // Despesas da viagem -- mesma lógica de despesas_screen.dart, só que
+  // sem o seletor de viagem (já fixada em "_viagem").
+  // ---------------------------------------------------------------
 
   IconData _iconeCategoria(String? icone) {
     switch (icone) {
@@ -118,6 +308,16 @@ class _DespesasScreenState extends State<DespesasScreen> {
     }
   }
 
+  List<Despesa> get _despesasFiltradas {
+    if (_filtroCategoria == 'Todas') return _despesas;
+    return _despesas.where((d) => d.categoria == _filtroCategoria).toList();
+  }
+
+  double get _totalFiltrado =>
+      _despesasFiltradas.fold(0, (soma, d) => soma + d.valor);
+
+  String get _moedaAtual => _viagem.moedaLocal;
+
   Future<void> _exportar() async {
     if (_despesasFiltradas.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -128,16 +328,8 @@ class _DespesasScreenState extends State<DespesasScreen> {
     setState(() => _exportando = true);
     try {
       final csv = gerarCsvDespesas(_despesasFiltradas, _moedaAtual);
-      // BOM (marca de ordem de bytes) + UTF-8 de verdade: sem isso, o Excel
-      // no Windows abre o CSV lendo os acentos errado (ou pior — antes daqui
-      // usava "codeUnits" em vez de UTF-8, que não é a mesma coisa e corrompe
-      // qualquer caractere fora do intervalo Latin-1, tipo emoji numa
-      // descrição de despesa).
       final bytes = Uint8List.fromList([0xEF, 0xBB, 0xBF, ...utf8.encode(csv)]);
-      // DEF-03: sanitiza acentuação e qualquer outro caractere que o
-      // Supabase Storage não aceite na chave do arquivo (ver
-      // sanitizarNomeArquivo em lib/utils/exportacao.dart).
-      final nomeViagem = sanitizarNomeArquivo(_viagemSelecionada?.nome ?? 'viagem');
+      final nomeViagem = sanitizarNomeArquivo(_viagem.nome);
       final caminho =
           '$_idUsuario/exportacoes/despesas_${nomeViagem}_${DateTime.now().millisecondsSinceEpoch}.csv';
       final url = await StorageService()
@@ -167,7 +359,7 @@ class _DespesasScreenState extends State<DespesasScreen> {
     setState(() => _exportando = true);
     try {
       final bytes = gerarXlsxDespesas(_despesasFiltradas, _moedaAtual);
-      final nomeViagem = sanitizarNomeArquivo(_viagemSelecionada?.nome ?? 'viagem');
+      final nomeViagem = sanitizarNomeArquivo(_viagem.nome);
       final caminho =
           '$_idUsuario/exportacoes/despesas_${nomeViagem}_${DateTime.now().millisecondsSinceEpoch}.xlsx';
       final url = await StorageService().upload(
@@ -207,9 +399,9 @@ class _DespesasScreenState extends State<DespesasScreen> {
       final bytes = await gerarPdfDespesas(
         _despesasFiltradas,
         _moedaAtual,
-        nomeViagem: _viagemSelecionada?.nome ?? '',
+        nomeViagem: _viagem.nome,
       );
-      final nomeViagem = sanitizarNomeArquivo(_viagemSelecionada?.nome ?? 'viagem');
+      final nomeViagem = sanitizarNomeArquivo(_viagem.nome);
       final caminho =
           '$_idUsuario/exportacoes/despesas_${nomeViagem}_${DateTime.now().millisecondsSinceEpoch}.pdf';
       final url = await StorageService()
@@ -256,7 +448,7 @@ class _DespesasScreenState extends State<DespesasScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-                'Copie o link abaixo e abra no navegador para baixar a planilha (CSV) das despesas filtradas — pronta para prestação de contas.'),
+                'Copie o link abaixo e abra no navegador para baixar a planilha das despesas filtradas -- pronta para prestação de contas.'),
             const SizedBox(height: 12),
             SelectableText(url,
                 style: const TextStyle(fontSize: 12, color: kPrimaryColor)),
@@ -308,16 +500,12 @@ class _DespesasScreenState extends State<DespesasScreen> {
         : (_categorias.isNotEmpty ? _categorias.first : null);
     String formaPagamento = despesa?.formaPagamento ?? 'Cartão de crédito';
 
-    // A despesa precisa estar dentro do período da viagem selecionada —
-    // isso é imposto limitando o próprio seletor de data abaixo a esse
-    // intervalo (firstDate/lastDate), em vez de só validar depois.
-    final viagemAtual = _viagemSelecionada!;
+    // A despesa precisa estar dentro do período da viagem -- igual a
+    // despesas_screen.dart, limitando o próprio seletor de data.
     final DateTime limiteInicioViagem =
-        DateTime.tryParse(viagemAtual.dataInicio) ?? DateTime(2020);
+        DateTime.tryParse(_viagem.dataInicio) ?? DateTime(2020);
     DateTime limiteFimViagem =
-        DateTime.tryParse(viagemAtual.dataFim) ?? DateTime(2030);
-    // Protege o showDatePicker (que exige firstDate <= lastDate) contra
-    // uma viagem com dado inconsistente (data_fim antes de data_inicio).
+        DateTime.tryParse(_viagem.dataFim) ?? DateTime(2030);
     if (limiteFimViagem.isBefore(limiteInicioViagem)) {
       limiteFimViagem = limiteInicioViagem;
     }
@@ -325,17 +513,12 @@ class _DespesasScreenState extends State<DespesasScreen> {
     DateTime dataSelecionada = despesa?.data != null
         ? DateTime.tryParse(despesa!.data) ?? DateTime.now()
         : DateTime.now();
-    // Garante que a data inicial do formulário já caia dentro do período
-    // da viagem (ex.: ao criar uma despesa nova numa viagem que já
-    // terminou ou que ainda não começou, "hoje" ficaria fora do range).
     if (dataSelecionada.isBefore(limiteInicioViagem)) {
       dataSelecionada = limiteInicioViagem;
     } else if (dataSelecionada.isAfter(limiteFimViagem)) {
       dataSelecionada = limiteFimViagem;
     }
 
-    // RF22 — comprovante anexado à despesa (simples foto opcional, sem
-    // leitura automática por IA — o usuário só guarda a imagem da nota).
     String? comprovanteUrlExistente = despesa?.fotoUrl;
     Uint8List? comprovanteBytes;
     bool comprovanteAlterado = false;
@@ -372,8 +555,6 @@ class _DespesasScreenState extends State<DespesasScreen> {
                       fontSize: 18, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 16),
-
-                // Seletor de categoria
                 const Text('Categoria',
                     style: TextStyle(fontWeight: FontWeight.w500)),
                 const SizedBox(height: 8),
@@ -429,10 +610,6 @@ class _DespesasScreenState extends State<DespesasScreen> {
                       child: TextField(
                         controller: valorCtrl,
                         keyboardType: TextInputType.number,
-                        // Máscara monetária (v9): mesmo padrão usado no
-                        // orçamento da viagem (nova_viagem_screen.dart) --
-                        // evita o valor "sumir" como R\$ 0,00 quando
-                        // alguém digita com vírgula decimal.
                         inputFormatters: [MoedaInputFormatter()],
                         decoration: InputDecoration(
                           labelText: 'Valor ($_moedaAtual)',
@@ -500,9 +677,6 @@ class _DespesasScreenState extends State<DespesasScreen> {
                       setStateModal(() => formaPagamento = v ?? formas.first),
                 ),
                 const SizedBox(height: 14),
-
-                // Comprovante (RF22) — anexo simples e opcional, sem IA:
-                // serve só para o usuário guardar a foto da nota fiscal.
                 const Text('Comprovante (opcional)',
                     style: TextStyle(fontWeight: FontWeight.w500)),
                 const SizedBox(height: 8),
@@ -548,9 +722,6 @@ class _DespesasScreenState extends State<DespesasScreen> {
                         children: [
                           TextButton.icon(
                             onPressed: () async {
-                              // Deixa escolher entre tirar a foto na hora
-                              // (pede permissão de câmera do aparelho) ou
-                              // anexar uma imagem já existente da galeria.
                               final fonte = await showModalBottomSheet<
                                   ImageSource>(
                                 context: context,
@@ -622,7 +793,6 @@ class _DespesasScreenState extends State<DespesasScreen> {
                     ),
                   ],
                 ),
-
                 const SizedBox(height: 20),
                 SizedBox(
                   width: double.infinity,
@@ -638,12 +808,6 @@ class _DespesasScreenState extends State<DespesasScreen> {
                       final dataStr =
                           '${dataSelecionada.year}-${dataSelecionada.month.toString().padLeft(2, '0')}-${dataSelecionada.day.toString().padLeft(2, '0')}';
 
-                      // DEF-04: o mesmo problema do botão de remover (ver
-                      // _confirmarRemocao) existia aqui — qualquer exceção
-                      // no upload do comprovante ou no cadastrar/atualizar
-                      // ficava sem tratamento, virava só um erro no console
-                      // e _carregarDespesas() nunca era chamado, deixando a
-                      // tela desatualizada até um reload manual.
                       try {
                         String? fotoUrl = comprovanteUrlExistente;
                         if (comprovanteAlterado) {
@@ -673,7 +837,7 @@ class _DespesasScreenState extends State<DespesasScreen> {
                             'valor': moedaParaDouble(valorCtrl.text),
                             'data': dataStr,
                             'forma_pagamento': formaPagamento,
-                            'viagem_id': _viagemSelecionada!.idViagem,
+                            'viagem_id': _viagem.idViagem,
                             'categoria_id': categoriaSelecionada!.idCategoria,
                             'foto_url': fotoUrl,
                           });
@@ -687,6 +851,7 @@ class _DespesasScreenState extends State<DespesasScreen> {
                         }
                       } finally {
                         await _carregarDespesas();
+                        await _recarregarViagem();
                       }
                     },
                     style: ElevatedButton.styleFrom(
@@ -709,22 +874,7 @@ class _DespesasScreenState extends State<DespesasScreen> {
     );
   }
 
-  // DEF-04: antes, se DespesaService().remover() lançasse qualquer
-  // exceção (ex.: uma falha de rede, ou uma resposta do Supabase que o
-  // cliente não conseguisse interpretar), ela não era tratada aqui nem
-  // em nenhum lugar acima na pilha de chamadas — o Flutter só imprimia
-  // a exceção não tratada no console (o "erro JavaScript recorrente"
-  // relatado nos testes) e _carregarDespesas() nunca chegava a rodar,
-  // deixando a despesa removida ainda visível na tela até o usuário
-  // recarregar a página manualmente. Mesmo quando remover() tinha
-  // sucesso, qualquer problema OUTRO após ele (ex.: no próprio
-  // _carregarDespesas) ficava igualmente sem tratamento. Agora o fluxo
-  // inteiro fica em try/catch, com uma mensagem de erro visível ao
-  // usuário em vez de um erro silencioso só no console, e
-  // _carregarDespesas() roda sempre no finally — inclusive quando algo
-  // falha — para a lista nunca ficar dessincronizada do servidor sem
-  // precisar de um reload manual da página.
-  Future<void> _confirmarRemocao(Despesa despesa) async {
+  Future<void> _confirmarRemocaoDespesa(Despesa despesa) async {
     final confirmado = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -754,108 +904,206 @@ class _DespesasScreenState extends State<DespesasScreen> {
       }
     } finally {
       await _carregarDespesas();
+      await _recarregarViagem();
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final filtros = ['Todas', ..._categorias.map((c) => c.nome)];
+    final ativa = _viagemAtivaId == _viagem.idViagem;
 
     return Scaffold(
       backgroundColor: kBackground,
       appBar: AppBar(
-        title: const Text('Minhas despesas',
-            style: TextStyle(fontWeight: FontWeight.bold)),
+        title: Text(_viagem.nome,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.bold)),
         backgroundColor: Colors.white,
         foregroundColor: kTextDark,
         elevation: 0,
         actions: [
-          _exportando
-              ? const Padding(
-                  padding: EdgeInsets.all(14),
-                  child: SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                          strokeWidth: 2, color: kPrimaryColor)),
-                )
-              : PopupMenuButton<String>(
-                  icon: const Icon(Icons.ios_share),
-                  tooltip: 'Exportar despesas',
-                  onSelected: (opcao) {
-                    if (opcao == 'csv') _exportar();
-                    if (opcao == 'xlsx') _exportarXlsx();
-                    if (opcao == 'pdf') _exportarPdf();
-                  },
-                  itemBuilder: (ctx) => [
-                    const PopupMenuItem(
-                      value: 'csv',
-                      child: Text('Exportar em CSV'),
-                    ),
-                    const PopupMenuItem(
-                      value: 'xlsx',
-                      child: Text('Exportar em Excel (.xlsx)'),
-                    ),
-                    PopupMenuItem(
-                      value: 'pdf',
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Text('Exportar em PDF'),
-                          if (!_premium) ...[
-                            const SizedBox(width: 6),
-                            const Icon(Icons.lock, size: 14, color: kTextGrey),
-                          ],
-                        ],
+          if (!_loading) ...[
+            _exportando
+                ? const Padding(
+                    padding: EdgeInsets.all(14),
+                    child: SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: kPrimaryColor)),
+                  )
+                : PopupMenuButton<String>(
+                    icon: const Icon(Icons.ios_share),
+                    tooltip: 'Exportar despesas',
+                    onSelected: (opcao) {
+                      if (opcao == 'csv') _exportar();
+                      if (opcao == 'xlsx') _exportarXlsx();
+                      if (opcao == 'pdf') _exportarPdf();
+                    },
+                    itemBuilder: (ctx) => [
+                      const PopupMenuItem(
+                        value: 'csv',
+                        child: Text('Exportar em CSV'),
                       ),
-                    ),
-                  ],
-                ),
-          // "+" minimalista no canto superior direito — antes era um
-          // FloatingActionButton flutuante, que sobrepunha a barra de
-          // Total na parte inferior da tela.
-          if (_viagemSelecionada != null)
+                      const PopupMenuItem(
+                        value: 'xlsx',
+                        child: Text('Exportar em Excel (.xlsx)'),
+                      ),
+                      PopupMenuItem(
+                        value: 'pdf',
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Text('Exportar em PDF'),
+                            if (!_premium) ...[
+                              const SizedBox(width: 6),
+                              const Icon(Icons.lock,
+                                  size: 14, color: kTextGrey),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
             IconButton(
               icon: const Icon(Icons.add_circle_outline),
               tooltip: 'Nova despesa',
               onPressed: () => _abrirFormulario(),
             ),
+          ],
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: kPrimaryColor))
+          ? const Center(
+              child: CircularProgressIndicator(color: kPrimaryColor))
           : Column(
               children: [
-                // Seletor de viagem
-                if (_viagens.isNotEmpty)
-                  Container(
-                    color: Colors.white,
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    child: DropdownButtonFormField<Viagem>(
-                      initialValue: _viagemSelecionada,
-                      decoration: InputDecoration(
-                        border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10)),
-                        contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 8),
+                Stack(
+                  children: [
+                    _buildFotoViagem(),
+                    if (ativa)
+                      Positioned(
+                        top: 10,
+                        left: 10,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: kAccentGold,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: const Text('Ativa no dashboard',
+                              style: TextStyle(
+                                  color: kPrimaryColor,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold)),
+                        ),
                       ),
-                      items: _viagens
-                          .map((v) =>
-                              DropdownMenuItem(value: v, child: Text(v.nome)))
-                          .toList(),
-                      onChanged: (v) {
-                        setState(() => _viagemSelecionada = v);
-                        _carregarDespesas();
-                      },
-                    ),
+                    if (!_souDono)
+                      Positioned(
+                        top: 10,
+                        right: 10,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: kPrimaryLight,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: const Text('Compartilhada com você',
+                              style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold)),
+                        ),
+                      ),
+                  ],
+                ),
+                Container(
+                  width: double.infinity,
+                  color: Colors.white,
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          IconButton(
+                            icon: Icon(ativa ? Icons.star : Icons.star_border,
+                                color: kAccentGold, size: 24),
+                            tooltip: ativa
+                                ? 'Remover como viagem ativa'
+                                : 'Definir como viagem ativa',
+                            onPressed: _definirComoAtiva,
+                          ),
+                          if (_souDono) ...[
+                            IconButton(
+                              icon: const Icon(Icons.person_add_alt,
+                                  color: kPrimaryLight, size: 22),
+                              tooltip: 'Convidar para a viagem',
+                              onPressed: _convidar,
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.edit,
+                                  color: kPrimaryColor, size: 22),
+                              tooltip: 'Editar viagem',
+                              onPressed: _editar,
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.delete,
+                                  color: Colors.red, size: 22),
+                              tooltip: 'Remover viagem',
+                              onPressed: _confirmarRemocaoViagem,
+                            ),
+                          ],
+                        ],
+                      ),
+                      Text(_viagem.destino,
+                          style: const TextStyle(
+                              color: kTextGrey, fontSize: 15)),
+                      Text('${_viagem.dataInicio} · ${_viagem.dataFim}',
+                          style: const TextStyle(
+                              color: kTextGrey, fontSize: 12)),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Gasto total: ${formatarMoeda(_viagem.totalGasto, _viagem.moedaLocal)}',
+                        style:
+                            const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 4),
+                      LinearProgressIndicator(
+                        value:
+                            (_viagem.percentualGasto / 100).clamp(0.0, 1.0),
+                        backgroundColor: Colors.grey[200],
+                        color: _viagem.percentualGasto > 100
+                            ? kAlertRust
+                            : kPrimaryColor,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      Text('${_viagem.percentualGasto}% do orçamento',
+                          style: const TextStyle(
+                              color: kTextGrey, fontSize: 12)),
+                    ],
                   ),
-
-                // Filtros de categoria
+                ),
+                const Divider(height: 1),
+                Container(
+                  width: double.infinity,
+                  color: Colors.white,
+                  padding:
+                      const EdgeInsets.fromLTRB(14, 10, 14, 4),
+                  child: const Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('Despesas desta viagem',
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 15)),
+                  ),
+                ),
                 Container(
                   color: Colors.white,
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
@@ -882,8 +1130,6 @@ class _DespesasScreenState extends State<DespesasScreen> {
                     ),
                   ),
                 ),
-
-                // Lista de despesas
                 Expanded(
                   child: _despesasFiltradas.isEmpty
                       ? const Center(
@@ -972,7 +1218,7 @@ class _DespesasScreenState extends State<DespesasScreen> {
                                             icon: const Icon(Icons.delete,
                                                 size: 16, color: Colors.red),
                                             onPressed: () =>
-                                                _confirmarRemocao(d),
+                                                _confirmarRemocaoDespesa(d),
                                             padding: EdgeInsets.zero,
                                             constraints: const BoxConstraints(),
                                           ),
@@ -986,8 +1232,6 @@ class _DespesasScreenState extends State<DespesasScreen> {
                           },
                         ),
                 ),
-
-                // Total
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(16),

@@ -6,7 +6,7 @@ import '../services/auth_service.dart';
 import '../services/viagem_service.dart';
 import '../services/currency_service.dart';
 import '../utils/moedas.dart';
-import 'despesas_screen.dart';
+import 'viagem_detalhe_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -606,10 +606,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             ],
                           ),
                           TextButton(
-                            onPressed: () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                    builder: (_) => const DespesasScreen())),
+                            onPressed: _abrirViagemAtiva,
                             child: const Text('Ver todas',
                                 style: TextStyle(color: kPrimaryColor)),
                           ),
@@ -629,6 +626,49 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
       ),
     );
+  }
+
+  // v39: a aba "Despesas" separada deixou de existir -- "Ver todas"
+  // agora abre direto o perfil da viagem ativa (já na seção de
+  // despesas dela). O mapa "viagem_ativa" do dashboard não traz todos
+  // os campos do modelo Viagem (ex.: foto_url, user_id -- não são
+  // usados aqui no Início), então busca a viagem completa antes de
+  // abrir, em vez de montar um Viagem incompleto a partir do mapa.
+  Future<void> _abrirViagemAtiva() async {
+    final viagem = _dashboard?['viagem_ativa'];
+    final idViagem = viagem?['id'] as String?;
+    if (idViagem == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text(
+              'Nenhuma viagem ativa no momento -- escolha uma em "Viagens"'),
+          backgroundColor: Colors.red));
+      return;
+    }
+    try {
+      final lista = await ViagemService().listar(_idUsuario);
+      final encontrada = lista.where((v) => v.idViagem == idViagem).toList();
+      if (encontrada.isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+              content: Text('Não foi possível abrir a viagem ativa'),
+              backgroundColor: Colors.red));
+        }
+        return;
+      }
+      if (!mounted) return;
+      await Navigator.push(
+          context,
+          MaterialPageRoute(
+              builder: (_) => ViagemDetalheScreen(viagem: encontrada.first)));
+      _carregar();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(
+                'Não foi possível abrir a viagem ativa: ${e.toString().replaceFirst('Exception: ', '')}'),
+            backgroundColor: Colors.red));
+      }
+    }
   }
 
   String _formatarHorario(DateTime data) {
