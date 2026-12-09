@@ -39,7 +39,8 @@ class SuporteScreen extends StatelessWidget {
       ),
     ];
 
-    return Scaffold(
+    return ResponsiveBody(
+      child: Scaffold(
       backgroundColor: kBackground,
       appBar: AppBar(
         title:
@@ -48,7 +49,7 @@ class SuporteScreen extends StatelessWidget {
         foregroundColor: kTextDark,
         elevation: 0,
       ),
-      body: ResponsiveBody(child: ListView(
+      body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
           Container(
@@ -110,7 +111,8 @@ class SuporteScreen extends StatelessWidget {
                 ),
               )),
         ],
-      )),
+      ),
+    ),
     );
   }
 }

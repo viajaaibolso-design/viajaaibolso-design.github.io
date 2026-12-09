@@ -295,7 +295,8 @@ class _NovaViagemScreenState extends State<NovaViagemScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return ResponsiveBody(
+      child: Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
         backgroundColor: Colors.white,
@@ -304,8 +305,7 @@ class _NovaViagemScreenState extends State<NovaViagemScreen> {
         title: Text(_editando ? 'Editar viagem' : 'Nova viagem',
             style: const TextStyle(fontWeight: FontWeight.bold)),
       ),
-      body: ResponsiveBody(
-        child: SingleChildScrollView(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -512,7 +512,7 @@ class _NovaViagemScreenState extends State<NovaViagemScreen> {
           ],
         ),
       ),
-      ),
+    ),
     );
   }
 }

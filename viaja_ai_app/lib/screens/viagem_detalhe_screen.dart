@@ -914,7 +914,13 @@ class _ViagemDetalheScreenState extends State<ViagemDetalheScreen> {
     final filtros = ['Todas', ..._categorias.map((c) => c.nome)];
     final ativa = _viagemAtivaId == _viagem.idViagem;
 
-    return Scaffold(
+    // Esta tela é aberta por cima do MainScreen (Navigator.push), então
+    // fica FORA do ResponsiveBody que o MainScreen aplica nas abas. Envolve
+    // a tela INTEIRA (inclusive a AppBar) -- só o body não basta: a barra
+    // de cima continuava esticada até a largura da janela e a tela
+    // parecia "expandir" ao abrir uma viagem.
+    return ResponsiveBody(
+      child: Scaffold(
       backgroundColor: kBackground,
       appBar: AppBar(
         title: Text(_viagem.nome,
@@ -975,12 +981,7 @@ class _ViagemDetalheScreenState extends State<ViagemDetalheScreen> {
           ],
         ],
       ),
-      // Esta tela é aberta por cima do MainScreen (Navigator.push), então
-      // fica FORA do ResponsiveBody que o MainScreen aplica nas abas --
-      // sem envolver aqui, ela ignorava a preferência "Tela cheia" e
-      // sempre esticava até a largura da janela no navegador.
-      body: ResponsiveBody(
-        child: _loading
+      body: _loading
           ? const Center(
               child: CircularProgressIndicator(color: kPrimaryColor))
           : Column(
@@ -1262,7 +1263,7 @@ class _ViagemDetalheScreenState extends State<ViagemDetalheScreen> {
                 ),
               ],
             ),
-      ),
+    ),
     );
   }
 }

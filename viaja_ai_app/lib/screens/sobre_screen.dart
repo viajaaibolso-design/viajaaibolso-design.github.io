@@ -9,7 +9,8 @@ class SobreScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return ResponsiveBody(
+      child: Scaffold(
       backgroundColor: kBackground,
       appBar: AppBar(
         title: const Text('Sobre o app',
@@ -18,7 +19,7 @@ class SobreScreen extends StatelessWidget {
         foregroundColor: kTextDark,
         elevation: 0,
       ),
-      body: ResponsiveBody(child: ListView(
+      body: ListView(
         padding: const EdgeInsets.all(24),
         children: [
           Center(
@@ -78,7 +79,8 @@ class SobreScreen extends StatelessWidget {
             ),
           ),
         ],
-      )),
+      ),
+    ),
     );
   }
 }

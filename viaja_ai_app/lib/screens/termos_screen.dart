@@ -15,7 +15,8 @@ class TermosScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return ResponsiveBody(
+      child: Scaffold(
       backgroundColor: kBackground,
       appBar: AppBar(
         title: const Text('Termos de Uso e Privacidade',
@@ -24,7 +25,7 @@ class TermosScreen extends StatelessWidget {
         foregroundColor: kTextDark,
         elevation: 0,
       ),
-      body: ResponsiveBody(child: SingleChildScrollView(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -131,7 +132,8 @@ class TermosScreen extends StatelessWidget {
             ),
           ],
         ),
-      )),
+      ),
+    ),
     );
   }
 }

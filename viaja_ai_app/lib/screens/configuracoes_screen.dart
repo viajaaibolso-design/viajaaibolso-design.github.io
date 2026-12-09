@@ -20,7 +20,8 @@ class _ConfiguracoesScreenState extends State<ConfiguracoesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return ResponsiveBody(
+      child: Scaffold(
       backgroundColor: kBackground,
       appBar: AppBar(
         title: const Text('Configurações',
@@ -29,8 +30,7 @@ class _ConfiguracoesScreenState extends State<ConfiguracoesScreen> {
         foregroundColor: kTextDark,
         elevation: 0,
       ),
-      body: ResponsiveBody(
-        child: ListView(
+      body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
           Container(
@@ -80,7 +80,7 @@ class _ConfiguracoesScreenState extends State<ConfiguracoesScreen> {
           ),
         ],
         ),
-      ),
+    ),
     );
   }
 }

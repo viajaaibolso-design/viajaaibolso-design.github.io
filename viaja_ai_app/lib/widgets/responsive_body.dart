@@ -43,10 +43,19 @@ class ResponsiveBody extends StatelessWidget {
       child: child,
       builder: (context, telaCheia, child) {
         if (telaCheia) return child!;
-        return Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: larguraMaxima),
-            child: child,
+        // ColoredBox: telas abertas por cima do MainScreen (perfil da
+        // viagem, nova viagem, configurações...) são envolvidas aqui por
+        // inteiro (com AppBar), sem um Scaffold por fora -- sem essa cor,
+        // as laterais fora da coluna central ficariam sem fundo. Usa a
+        // mesma cor de fundo padrão do tema, igual às laterais do
+        // MainScreen.
+        return ColoredBox(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: larguraMaxima),
+              child: child,
+            ),
           ),
         );
       },
