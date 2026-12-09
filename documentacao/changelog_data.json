@@ -472,5 +472,15 @@
       "lib/screens/dashboard_screen.dart: o botao \"Ver todas\" das despesas recentes no Inicio busca a viagem ativa completa e abre o perfil dela, em vez de uma tela separada de despesas.",
       "lib/screens/despesas_screen.dart: removido -- toda a logica util foi incorporada em viagem_detalhe_screen.dart."
     ]
+  },
+  {
+    "versao": "40",
+    "data": "09/12/2026",
+    "titulo": "Perfil da viagem respeita a opcao de tela cheia/compacta",
+    "resumo": "Ao abrir o perfil de uma viagem no navegador, a tela voltava a esticar ate a largura da janela mesmo com a opcao \"Tela cheia\" desligada. Isso acontecia porque essa tela (assim como Sobre, Suporte e Termos) abre por cima da tela principal e ficava fora do componente que aplica a largura compacta. Agora todas elas seguem a mesma preferencia escolhida em Configuracoes.",
+    "mudancas": [
+      "lib/screens/viagem_detalhe_screen.dart: corpo envolvido em ResponsiveBody.",
+      "lib/screens/sobre_screen.dart, suporte_screen.dart, termos_screen.dart: corpo envolvido em ResponsiveBody (mesmo problema)."
+    ]
   }
 ]
