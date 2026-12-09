@@ -103,7 +103,10 @@ class ViagemService {
 
   /// RF14 — define manualmente qual viagem é a "ativa" exibida no
   /// dashboard. Passar null volta ao comportamento automático (viagem em
-  /// andamento pela data, ou a mais recente).
+  /// andamento pela data -- nenhuma viagem em andamento = nenhuma viagem
+  /// ativa). Essa mesma função é chamada automaticamente pelo
+  /// DashboardService quando a viagem escolhida manualmente sai do
+  /// período (ver getDashboard).
   ///
   /// Retorna true se conseguiu salvar. Se a migração v4 (coluna
   /// viagem_ativa_id em profiles) ainda não tiver sido aplicada no banco,
@@ -213,30 +216,57 @@ class DashboardService {
     final viagemAtivaId = fase1['viagem_ativa_id'] as String?;
     final viagens = (fase1['viagens'] as List?) ?? const [];
 
+    bool dentroDoPeriodo(Map v) {
+      final inicio = v['data_inicio'] as String? ?? '';
+      final fim = v['data_fim'] as String? ?? '';
+      if (inicio.isEmpty || fim.isEmpty) return false;
+      return inicio.compareTo(hojeStr) <= 0 && fim.compareTo(hojeStr) >= 0;
+    }
+
     Map<String, dynamic>? viagemAtiva;
 
-    // RF14: se o usuário escolheu manualmente uma viagem ativa, ela tem
-    // prioridade sobre a detecção automática por data.
+    // RF14 + desativação automática: se o usuário escolheu manualmente
+    // uma viagem ativa, ela tem prioridade -- mas só enquanto a data de
+    // hoje ainda estiver dentro do período da viagem (data_inicio até
+    // data_fim). Se a viagem escolhida já terminou ou ainda nem começou,
+    // ela é desativada automaticamente (limpa viagem_ativa_id no perfil)
+    // e a detecção abaixo decide se outra viagem está em andamento.
     if (viagemAtivaId != null) {
+      Map<String, dynamic>? escolhida;
       for (final v in viagens) {
         if (v['id'] == viagemAtivaId) {
-          viagemAtiva = v as Map<String, dynamic>;
+          escolhida = v as Map<String, dynamic>;
           break;
+        }
+      }
+      if (escolhida != null && dentroDoPeriodo(escolhida)) {
+        viagemAtiva = escolhida;
+      } else if (escolhida != null) {
+        try {
+          await _client
+              .from('profiles')
+              .update({'viagem_ativa_id': null}).eq('id', idUsuario);
+        } catch (_) {
+          // Tolerante a falha: mesmo se não conseguir salvar a
+          // desativação agora, o dashboard desta carga já ignora a
+          // viagem fora do período abaixo.
         }
       }
     }
 
+    // Detecção automática: a viagem cujo período (data_inicio até
+    // data_fim) inclui hoje. Viagens que já terminaram ou que ainda não
+    // começaram NÃO contam como ativas -- se nenhuma viagem estiver em
+    // andamento, não há viagem ativa (a tela mostra "nenhuma viagem
+    // ativa" em vez de cair numa viagem qualquer, como acontecia antes).
     if (viagemAtiva == null) {
       for (final v in viagens) {
-        final inicio = v['data_inicio'] as String? ?? '';
-        final fim = v['data_fim'] as String? ?? '';
-        if (inicio.compareTo(hojeStr) <= 0 && fim.compareTo(hojeStr) >= 0) {
+        if (dentroDoPeriodo(v)) {
           viagemAtiva = v as Map<String, dynamic>;
           break;
         }
       }
     }
-    viagemAtiva ??= viagens.isNotEmpty ? viagens.first as Map<String, dynamic> : null;
     final idViagemAtiva = viagemAtiva?['id'] as String?;
 
     double totalHoje = 0;
