@@ -438,5 +438,17 @@
       "lib/screens/main_screen.dart: aplica o ResponsiveBody no corpo das 5 abas principais.",
       "lib/screens/nova_viagem_screen.dart: aplica o ResponsiveBody na tela de cadastro/edicao de viagem (rota separada); aumenta a captura da foto de 800x800/70% para 1600x1600/85%."
     ]
+  },
+  {
+    "versao": "37",
+    "data": "09/12/2026",
+    "titulo": "Opcao de tela cheia ou compacta no navegador",
+    "resumo": "A versao anterior passou a limitar o conteudo das telas a uma largura maxima no navegador, pra nao perder qualidade e cortar a foto da viagem em janelas largas (ex.: notebook). Para quem preferia o visual anterior (esticado ate a largura da janela), agora isso virou uma preferencia em Configuracoes -- um novo switch \"Tela cheia no navegador\". A preferencia fica salva localmente no aparelho/navegador e e aplicada na hora, sem depender de rede nem pesar no desempenho do app. No modo tela cheia, a foto da viagem passou a usar uma altura proporcional a largura (em vez de altura fixa), pra nao voltar a perder qualidade/cortar mesmo com a tela esticada.",
+    "mudancas": [
+      "lib/services/layout_preference_service.dart (novo): guarda a preferencia de layout localmente (SharedPreferences) e expoe um ValueNotifier carregado no main() antes do primeiro frame.",
+      "lib/widgets/responsive_body.dart: passa a reagir a preferencia -- desliga o limite de largura quando \"tela cheia\" esta ativo.",
+      "lib/screens/viagens_screen.dart: o card de foto da viagem usa altura proporcional (AspectRatio 16:9) no modo tela cheia, em vez da altura fixa usada no modo compacto.",
+      "lib/screens/configuracoes_screen.dart: novo switch \"Tela cheia no navegador\"."
+    ]
   }
 ]
