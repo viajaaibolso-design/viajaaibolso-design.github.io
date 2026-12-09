@@ -427,5 +427,16 @@
       "lib/screens/nova_viagem_screen.dart (_selecionarData): o campo firstDate do calendario de fim passa a ser a data de inicio ja selecionada; ajusta a data de fim automaticamente se ela ficar invalida apos trocar o inicio.",
       "lib/screens/chat_screen.dart (escolherData, dentro do planejamento de roteiro do Agente de vIAgens): mesma regra aplicada ao calendario de datas da entrevista de planejamento."
     ]
+  },
+  {
+    "versao": "36",
+    "data": "09/12/2026",
+    "titulo": "Foto da viagem nao perde mais qualidade/corta em telas largas",
+    "resumo": "No celular a foto da viagem (card de Minhas Viagens e tela de cadastro/edicao) sempre ficou boa, mas ao abrir o app num notebook ou monitor largo ela aparecia ampliada (perda de nitidez) e cortada, mostrando so uma faixa fina da imagem. Isso acontecia porque o conteudo das telas esticava ate a largura inteira da janela, e a foto tem altura fixa -- numa janela bem mais larga que alta, o enquadramento (BoxFit.cover) precisava ampliar a imagem muito alem da resolucao original so pra cobrir essa largura toda. Agora o conteudo das telas fica limitado a uma largura maxima (parecida com a de um celular grande), centralizado na janela -- no celular nao muda nada. A foto tambem passou a ser capturada em resolucao e qualidade maiores.",
+    "mudancas": [
+      "lib/widgets/responsive_body.dart (novo): widget ResponsiveBody que limita o conteudo a 480px de largura, centralizado, sem efeito em telas mais estreitas que isso.",
+      "lib/screens/main_screen.dart: aplica o ResponsiveBody no corpo das 5 abas principais.",
+      "lib/screens/nova_viagem_screen.dart: aplica o ResponsiveBody na tela de cadastro/edicao de viagem (rota separada); aumenta a captura da foto de 800x800/70% para 1600x1600/85%."
+    ]
   }
 ]
