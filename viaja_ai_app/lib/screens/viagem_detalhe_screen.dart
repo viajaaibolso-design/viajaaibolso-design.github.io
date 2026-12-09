@@ -986,6 +986,14 @@ class _ViagemDetalheScreenState extends State<ViagemDetalheScreen> {
               child: CircularProgressIndicator(color: kPrimaryColor))
           : Column(
               children: [
+                // Tudo (foto, dados da viagem, filtros e despesas) rola
+                // junto numa lista só -- antes só a lista de despesas
+                // rolava e o cabeçalho ficava parado, ocupando boa parte
+                // da tela. Só a barra de Total continua fixa embaixo.
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    children: [
                 Stack(
                   children: [
                     _buildFotoViagem(),
@@ -1137,18 +1145,19 @@ class _ViagemDetalheScreenState extends State<ViagemDetalheScreen> {
                     ),
                   ),
                 ),
-                Expanded(
-                  child: _despesasFiltradas.isEmpty
-                      ? const Center(
-                          child: Text('Nenhuma despesa registrada',
-                              style: TextStyle(color: kTextGrey)))
-                      : ListView.builder(
-                          padding: const EdgeInsets.all(16),
-                          itemCount: _despesasFiltradas.length,
-                          itemBuilder: (ctx, i) {
+                if (_despesasFiltradas.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(32),
+                    child: Center(
+                        child: Text('Nenhuma despesa registrada',
+                            style: TextStyle(color: kTextGrey))),
+                  )
+                else
+                  ...List.generate(_despesasFiltradas.length, (i) {
                             final d = _despesasFiltradas[i];
                             return Container(
-                              margin: const EdgeInsets.only(bottom: 10),
+                              margin: EdgeInsets.fromLTRB(
+                                  16, i == 0 ? 16 : 0, 16, 10),
                               padding: const EdgeInsets.all(14),
                               decoration: BoxDecoration(
                                 color: Colors.white,
@@ -1236,8 +1245,9 @@ class _ViagemDetalheScreenState extends State<ViagemDetalheScreen> {
                                 ],
                               ),
                             );
-                          },
-                        ),
+                  }),
+                    ],
+                  ),
                 ),
                 Container(
                   width: double.infinity,
