@@ -450,5 +450,14 @@
       "lib/screens/viagens_screen.dart: o card de foto da viagem usa altura proporcional (AspectRatio 16:9) no modo tela cheia, em vez da altura fixa usada no modo compacto.",
       "lib/screens/configuracoes_screen.dart: novo switch \"Tela cheia no navegador\"."
     ]
+  },
+  {
+    "versao": "38",
+    "data": "09/12/2026",
+    "titulo": "Corrige filtro \"Todos os anos\" em Minhas Viagens",
+    "resumo": "O filtro por ano na tela de Minhas Viagens tinha uma opcao \"Todos os anos\" que nao fazia nada ao ser clicada -- o filtro continuava preso no ano selecionado anteriormente. A causa era uma limitacao do proprio componente de menu do Flutter: a opcao usava um valor nulo internamente para representar \"sem filtro\", mas o Flutter nao consegue distinguir \"o usuario escolheu a opcao com valor nulo\" de \"o usuario fechou o menu sem escolher nada\", entao trata os dois casos como cancelamento e ignora a selecao. Agora a opcao \"Todos os anos\" funciona normalmente.",
+    "mudancas": [
+      "lib/screens/viagens_screen.dart: troca o PopupMenuButton<int?> por PopupMenuButton<int>, usando um valor sentinela (0) para \"Todos os anos\" em vez de null, evitando a ambiguidade do Flutter entre selecao e cancelamento do menu."
+    ]
   }
 ]
