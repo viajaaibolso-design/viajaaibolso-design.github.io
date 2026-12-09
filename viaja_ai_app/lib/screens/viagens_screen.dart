@@ -292,16 +292,26 @@ class _ViagensScreenState extends State<ViagensScreen> {
         foregroundColor: kTextDark,
         elevation: 0,
         actions: [
-          PopupMenuButton<int?>(
+          PopupMenuButton<int>(
             tooltip: 'Filtrar por ano',
-            initialValue: _anoFiltro,
-            onSelected: (ano) => setState(() => _anoFiltro = ano),
+            // RF: PopupMenuButton<T> não permite usar `null` como valor
+            // de um item -- internamente, selecionar um item com
+            // value:null e simplesmente fechar o menu sem escolher nada
+            // dão o mesmo resultado (null), e o Flutter trata os dois
+            // casos como "cancelado" (onSelected nunca é chamado). Por
+            // isso "Todos os anos" usava value:null e clicar nele não
+            // fazia nada. Agora usa um valor sentinela (0, que nunca é
+            // um ano real de viagem) só dentro deste PopupMenuButton,
+            // convertido de/para o `_anoFiltro` (int?) na borda.
+            initialValue: _anoFiltro ?? 0,
+            onSelected: (ano) =>
+                setState(() => _anoFiltro = ano == 0 ? null : ano),
             itemBuilder: (ctx) => [
-              const PopupMenuItem<int?>(
-                  value: null, child: Text('Todos os anos')),
+              const PopupMenuItem<int>(
+                  value: 0, child: Text('Todos os anos')),
               const PopupMenuDivider(),
               ..._anosDisponiveis().map(
-                (ano) => PopupMenuItem<int?>(
+                (ano) => PopupMenuItem<int>(
                   value: ano,
                   child: Text('$ano'),
                 ),
