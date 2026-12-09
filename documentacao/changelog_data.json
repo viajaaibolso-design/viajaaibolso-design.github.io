@@ -417,5 +417,15 @@
     "mudancas": [
       "lib/services/viagem_service.dart (DashboardService.getDashboard): remove o fallback para a primeira viagem da lista; aplica a checagem de periodo (data_inicio ate data_fim) tanto na viagem escolhida manualmente (RF14) quanto na deteccao automatica, e limpa viagem_ativa_id no perfil quando a escolha manual sai do periodo."
     ]
+  },
+  {
+    "versao": "35",
+    "data": "09/12/2026",
+    "titulo": "Data de fim da viagem nao pode ficar antes do inicio",
+    "resumo": "No calendario de cadastro/edicao de viagem e no planejamento de roteiro pelo Agente de vIAgens, a data de fim agora e sempre igual ou posterior a data de inicio. Ao abrir o calendario para escolher o fim, os dias anteriores ao inicio ja escolhido ficam bloqueados (nao selecionaveis). Se o usuario mudar a data de inicio para depois de um fim ja escolhido, o fim e ajustado automaticamente para a mesma data do novo inicio.",
+    "mudancas": [
+      "lib/screens/nova_viagem_screen.dart (_selecionarData): o campo firstDate do calendario de fim passa a ser a data de inicio ja selecionada; ajusta a data de fim automaticamente se ela ficar invalida apos trocar o inicio.",
+      "lib/screens/chat_screen.dart (escolherData, dentro do planejamento de roteiro do Agente de vIAgens): mesma regra aplicada ao calendario de datas da entrevista de planejamento."
+    ]
   }
 ]
