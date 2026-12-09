@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../constants.dart';
+import '../widgets/responsive_body.dart';
 
 /// RF07 — Tela própria com o conteúdo real dos Termos de Uso e da
 /// Política de Privacidade (antes era só um texto estático no Cadastro,
@@ -23,7 +24,7 @@ class TermosScreen extends StatelessWidget {
         foregroundColor: kTextDark,
         elevation: 0,
       ),
-      body: SingleChildScrollView(
+      body: ResponsiveBody(child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -130,7 +131,7 @@ class TermosScreen extends StatelessWidget {
             ),
           ],
         ),
-      ),
+      )),
     );
   }
 }

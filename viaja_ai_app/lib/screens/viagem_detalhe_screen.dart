@@ -11,6 +11,7 @@ import '../services/auth_service.dart';
 import '../services/viagem_service.dart';
 import '../services/storage_service.dart';
 import '../services/layout_preference_service.dart';
+import '../widgets/responsive_body.dart';
 import '../utils/moedas.dart';
 import '../utils/moeda_formatter.dart';
 import '../utils/exportacao.dart';
@@ -974,7 +975,12 @@ class _ViagemDetalheScreenState extends State<ViagemDetalheScreen> {
           ],
         ],
       ),
-      body: _loading
+      // Esta tela é aberta por cima do MainScreen (Navigator.push), então
+      // fica FORA do ResponsiveBody que o MainScreen aplica nas abas --
+      // sem envolver aqui, ela ignorava a preferência "Tela cheia" e
+      // sempre esticava até a largura da janela no navegador.
+      body: ResponsiveBody(
+        child: _loading
           ? const Center(
               child: CircularProgressIndicator(color: kPrimaryColor))
           : Column(
@@ -1256,6 +1262,7 @@ class _ViagemDetalheScreenState extends State<ViagemDetalheScreen> {
                 ),
               ],
             ),
+      ),
     );
   }
 }

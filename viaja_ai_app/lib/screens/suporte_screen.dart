@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../constants.dart';
+import '../widgets/responsive_body.dart';
 
 /// RF32 — Canal de suporte dentro do app. Mantido simples (sem pacote
 /// novo para abrir e-mail/app externo): mostra o contato e um pequeno
@@ -47,7 +48,7 @@ class SuporteScreen extends StatelessWidget {
         foregroundColor: kTextDark,
         elevation: 0,
       ),
-      body: ListView(
+      body: ResponsiveBody(child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
           Container(
@@ -109,7 +110,7 @@ class SuporteScreen extends StatelessWidget {
                 ),
               )),
         ],
-      ),
+      )),
     );
   }
 }

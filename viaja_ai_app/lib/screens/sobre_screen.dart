@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../constants.dart';
+import '../widgets/responsive_body.dart';
 import 'termos_screen.dart';
 
 /// RF31 — Tela "Sobre o app".
@@ -17,7 +18,7 @@ class SobreScreen extends StatelessWidget {
         foregroundColor: kTextDark,
         elevation: 0,
       ),
-      body: ListView(
+      body: ResponsiveBody(child: ListView(
         padding: const EdgeInsets.all(24),
         children: [
           Center(
@@ -77,7 +78,7 @@ class SobreScreen extends StatelessWidget {
             ),
           ),
         ],
-      ),
+      )),
     );
   }
 }
