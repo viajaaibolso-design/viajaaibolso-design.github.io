@@ -492,5 +492,14 @@
       "lib/widgets/responsive_body.dart: pinta as laterais com a cor de fundo do tema.",
       "lib/screens/viagem_detalhe_screen.dart, nova_viagem_screen.dart, configuracoes_screen.dart, sobre_screen.dart, suporte_screen.dart, termos_screen.dart: ResponsiveBody passa a envolver o Scaffold inteiro (com a AppBar), em vez de so o body."
     ]
+  },
+  {
+    "versao": "42",
+    "data": "09/12/2026",
+    "titulo": "Perfil da viagem rola a tela inteira",
+    "resumo": "No perfil da viagem, a parte de cima (foto, dados da viagem e filtros) ficava parada e so a lista de despesas rolava, sobrando pouco espaco para ve-las. Agora a tela inteira rola junto; so a barra de Total continua fixa na parte de baixo.",
+    "mudancas": [
+      "lib/screens/viagem_detalhe_screen.dart: cabecalho, filtros e despesas passam a ficar num unico ListView rolavel (antes: cabecalho fixo + ListView.builder so para as despesas)."
+    ]
   }
 ]
