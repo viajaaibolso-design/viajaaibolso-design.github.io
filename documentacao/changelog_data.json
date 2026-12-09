@@ -482,5 +482,15 @@
       "lib/screens/viagem_detalhe_screen.dart: corpo envolvido em ResponsiveBody.",
       "lib/screens/sobre_screen.dart, suporte_screen.dart, termos_screen.dart: corpo envolvido em ResponsiveBody (mesmo problema)."
     ]
+  },
+  {
+    "versao": "41",
+    "data": "09/12/2026",
+    "titulo": "Barra superior tambem fica compacta ao abrir uma viagem",
+    "resumo": "Na versao 40 o conteudo do perfil da viagem passou a respeitar o modo compacto, mas a barra superior (titulo, voltar, exportar, nova despesa) continuava esticada ate a largura da janela -- ao abrir uma viagem, a tela ainda parecia \"expandir\". Agora a tela inteira fica na coluna compacta, igual as abas do menu principal. O mesmo vale para Nova/Editar viagem, Configuracoes, Sobre, Suporte e Termos.",
+    "mudancas": [
+      "lib/widgets/responsive_body.dart: pinta as laterais com a cor de fundo do tema.",
+      "lib/screens/viagem_detalhe_screen.dart, nova_viagem_screen.dart, configuracoes_screen.dart, sobre_screen.dart, suporte_screen.dart, termos_screen.dart: ResponsiveBody passa a envolver o Scaffold inteiro (com a AppBar), em vez de so o body."
+    ]
   }
 ]
