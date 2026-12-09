@@ -9,6 +9,7 @@ import '../services/viagem_service.dart';
 import '../services/storage_service.dart';
 import '../utils/moedas.dart';
 import '../utils/moeda_formatter.dart';
+import '../widgets/responsive_body.dart';
 
 class NovaViagemScreen extends StatefulWidget {
   final Viagem? viagem;
@@ -61,9 +62,14 @@ class _NovaViagemScreenState extends State<NovaViagemScreen> {
       // Usa gallery — funciona em web, Android e iOS
       final pickedFile = await picker.pickImage(
         source: ImageSource.gallery,
-        maxWidth: 800,
-        maxHeight: 800,
-        imageQuality: 70,
+        // Resolucao maior que antes (era 800x800/70%): com a tela de
+        // viagens exibindo essa foto numa largura de ate 480px logicos,
+        // uma tela com devicePixelRatio alto (notebook/monitor comuns
+        // tem 1.5-2x) ja pede mais de 800px reais pra nao ampliar a
+        // imagem alem da resolucao original (o que borra o resultado).
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 85,
       );
       if (pickedFile != null) {
         final bytes = await pickedFile.readAsBytes();
@@ -298,7 +304,8 @@ class _NovaViagemScreenState extends State<NovaViagemScreen> {
         title: Text(_editando ? 'Editar viagem' : 'Nova viagem',
             style: const TextStyle(fontWeight: FontWeight.bold)),
       ),
-      body: SingleChildScrollView(
+      body: ResponsiveBody(
+        child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -504,6 +511,7 @@ class _NovaViagemScreenState extends State<NovaViagemScreen> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

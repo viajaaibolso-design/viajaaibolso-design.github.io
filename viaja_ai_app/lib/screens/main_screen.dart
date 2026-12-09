@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../constants.dart';
+import '../widgets/responsive_body.dart';
 import '../services/auth_service.dart';
 import '../services/sessao_service.dart';
 import 'dashboard_screen.dart';
@@ -78,7 +79,7 @@ class _MainScreenState extends State<MainScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: _telas[_indiceAtual],
+      body: ResponsiveBody(child: _telas[_indiceAtual]),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _indiceAtual,
         onTap: (i) => setState(() => _indiceAtual = i),
